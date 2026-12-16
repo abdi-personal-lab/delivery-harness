@@ -42,6 +42,7 @@ class Pipeline:
         self.products: dict[str, Product] = {}
         self.locks: dict[str, asyncio.Lock] = {}
         self.holding: set[str] = set()   # products with a change order in progress
+        self.answered: dict[str, list] = {}
         self.on_release = None           # set by the front door: delivers what was held
 
     def models_in_use(self):
@@ -164,6 +165,7 @@ class Pipeline:
         ledger_row(product_id=p.id, run_id=run_id, order_id=order_id, stage="repeat-order", commit=row["commit"],
                    outcome=f"{len(disc.qa)} questions asked again; numbers gone {sorted(missing)[:8]}, new {sorted(new)[:8]}")
         if missing or new:
+            self.answered[order_id] = disc.qa  # the question cap is spent: the new build uses these answers
             return None
         p.init_from(old["repo"], row["commit"])
         shutil.copytree(CHECKS / row["product_id"], p.checks, dirs_exist_ok=True)
@@ -315,12 +317,15 @@ class Pipeline:
             samples = await self._samples(world, ctx, p, order_id)
             cp.update(ctx=ctx, samples=samples)
             save()
-            self._status(order_id, "discovering", "interview round 1")
-            await disc.interview(ctx, 1, ROUND1)
-            self._status(order_id, "discovering", "interview round 2")
-            await disc.interview(ctx, 2, ROUND2)
-            self._status(order_id, "discovering", "confirmation round")
-            await disc.interview(ctx, 3, ROUND3, extra=CONFIRM_EXTRA)
+            if order_id in self.answered:
+                disc.qa = self.answered[order_id]
+            else:
+                self._status(order_id, "discovering", "interview round 1")
+                await disc.interview(ctx, 1, ROUND1)
+                self._status(order_id, "discovering", "interview round 2")
+                await disc.interview(ctx, 2, ROUND2)
+                self._status(order_id, "discovering", "confirmation round")
+                await disc.interview(ctx, 3, ROUND3, extra=CONFIRM_EXTRA)
             self._status(order_id, "discovering", "mold")
             mold = await disc.write_mold(ctx)
             mold["version"] = "1.0.0"

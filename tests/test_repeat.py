@@ -63,3 +63,4 @@ async def test_same_order_and_answers_start_from_the_earlier_release(tmp_path, m
 async def test_a_changed_number_means_a_new_build(tmp_path, monkeypatch):
     p, prod, o, _, started = setup(tmp_path, monkeypatch, "45 days")
     assert await p._repeat_order(prod, o, None, p.repeat_of(o)) is None and started == []
+    assert p.answered["order-1@new"] == [{"answer": "45 days"}]
