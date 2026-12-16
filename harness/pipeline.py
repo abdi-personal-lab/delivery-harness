@@ -5,11 +5,12 @@ import json
 import logging
 import os
 import re
+import shutil
 import time
 from pathlib import Path
 
-from .build import Product, examine, failure_feedback, gate, implement, plan_issues, review_checks
-from .discovery import CONFIRM_EXTRA, ROUND1, ROUND2, ROUND3, Discovery, patch_mold
+from .build import CHECKS, LESSONS, Product, examine, failure_feedback, gate, implement, plan_issues, review_checks
+from .discovery import CONFIRM_EXTRA, CONV, ROUND1, ROUND2, ROUND3, Discovery, patch_mold
 from .ledger import ledger_row
 from .llm import MODELS, chat
 from .mcpc import McpClient, ToolError
@@ -128,6 +129,56 @@ class Pipeline:
                 env.update({"MODEL_OPENAI_BASE_URL": base, "MODEL_API_KEY": key,
                             "MODEL_NAME": gw.get("model") or (gw.get("models") or ["gpt-4o-mini"])[0]})
         return env
+
+    def repeat_of(self, o: dict) -> dict | None:
+        """The last order from the same client with the same request, when its mold, code and checks are all on disk."""
+        if os.environ.get("REUSE", "1") != "1" or not RELEASES.exists():
+            return None
+        for r in reversed([json.loads(l) for l in RELEASES.read_text().splitlines()]):
+            pdir = ROOT / "work" / "products" / r["product_id"]
+            old = self.store.order(r["order_id"])
+            if (r["kind"] == "new_product" and r["product_id"] != o["product_id"] and old
+                    and old["client_name"] == o["client_name"] and old["request_text"].strip() == o["request_text"].strip()
+                    and (pdir / "checkpoint.json").exists() and (CHECKS / r["product_id"]).exists()):
+                return {"row": r, "cp": json.loads((pdir / "checkpoint.json").read_text()), "repo": pdir / "repo"}
+        return None
+
+    async def _repeat_order(self, p: Product, o: dict, world: McpClient, old: dict) -> tuple[str, dict, dict] | None:
+        """The same order again: ask the same questions, and when every number in the answers is unchanged, start from
+        the earlier mold, code and checks and only apply the lessons since. None means: treat it as a new order."""
+        order_id, run_id, row = o["order_id"], o["run_id"], old["row"]
+        self._status(order_id, "discovering", "same order as before: asking the same questions")
+        disc = Discovery(world, o, p.id, run_id)
+        log_path = CONV / row["product_id"] / f"{row['order_id']}.jsonl"
+        before = [r for r in map(json.loads, log_path.read_text().splitlines()) if r.get("kind") == "qa"]
+        sem = asyncio.Semaphore(4)
+
+        async def again(q):
+            async with sem:
+                return await disc.ask(q["persona_id"], q["question"], q["why"], q["round"])
+        await asyncio.gather(*(again(q) for q in before))
+
+        def numbers(qa):
+            return {n for q in qa for n in re.findall(r"\d+(?:\.\d+)?", q.get("answer", ""))}
+        missing, new = numbers(before) - numbers(disc.qa), numbers(disc.qa) - numbers(before)
+        ledger_row(product_id=p.id, run_id=run_id, order_id=order_id, stage="repeat-order", commit=row["commit"],
+                   outcome=f"{len(disc.qa)} questions asked again; numbers gone {sorted(missing)[:8]}, new {sorted(new)[:8]}")
+        if missing or new:
+            return None
+        p.init_from(old["repo"], row["commit"])
+        shutil.copytree(CHECKS / row["product_id"], p.checks, dirs_exist_ok=True)
+        shutil.rmtree(p.checks / "gate", ignore_errors=True)
+        note = "Not a new policy. These lessons correct how the rules were read in an earlier build:\n\n" + LESSONS
+        mold = await patch_mold(disc, old["cp"]["mold"], note, o["virtual_now"])
+        mold["version"] = "1.0.0"
+        p.write_mold(mold, old["cp"]["ctx"]["tools"], old["cp"]["samples"])
+        await p.ensure_github(f"{o['client_name']}: built by abdi-delivery-harness from order {order_id}")
+        n = await p.issue("Correct what the last shift got wrong", f"Order {order_id} repeats {row['order_id']}; started from release {row['commit'][:12]}.\n\n{LESSONS}")
+        p.commit(f"Mold 1.0.0 for a repeated order (run {run_id}, order {order_id}, stage discovery)\n\nRefs #{n}")
+        self.store.put_product(p.id, data={"client": o["client_name"], "mold": mold, **({"gh": list(p.gh)} if p.gh else {})})
+        issue = {"title": "Correct what the last shift got wrong", "body": LESSONS, "rules": []}
+        sha, record = await self._build_and_gate(p, o, mold, [(n, issue)], world, "1.0.0", change_text=note, fresh=False)
+        return sha, record, mold
 
     async def _samples(self, world: McpClient, ctx: dict, p: Product, order_id: str) -> dict:
         reads = [t for t in ctx["tools"] if re.search(r"(get|find|search|list|read|returns)", t["name"])
@@ -251,6 +302,12 @@ class Pipeline:
 
         if not self.store.product(pid):
             self.store.put_product(pid, run_id=run_id, order_id=order_id, data={"client": o["client_name"]})
+        old = None if cp else self.repeat_of(o)
+        if old:
+            done = await self._repeat_order(p, o, world, old)
+            if done:
+                await self._release_first(p, o, world, done[0], done[1])
+                return
         if "mold" not in cp:  # discovery runs once per order; a restart resumes after it
             self._status(order_id, "discovering", "context")
             disc = Discovery(world, o, pid, run_id)
@@ -297,6 +354,10 @@ class Pipeline:
             p.gh = tuple(cp["gh"])
 
         sha, record = await self._build_and_gate(p, o, mold, issues, world, "1.0.0", fresh="base" not in cp)
+        await self._release_first(p, o, world, sha, record)
+
+    async def _release_first(self, p: Product, o: dict, world: McpClient, sha: str, record: dict):
+        pid, order_id, run_id = p.id, o["order_id"], o["run_id"]
         if not record.get("pass"):
             ledger_row(product_id=pid, run_id=run_id, order_id=order_id, stage="gate-override",
                        outcome=f"released with {len(record.get('failed', []))} failing checks after all attempts",
