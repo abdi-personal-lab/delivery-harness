@@ -13,7 +13,7 @@ import traceback
 
 from .mcpc import McpClient
 from .runtime import Runtime
-from .store import Store
+from .store import Store, scoped
 
 log = logging.getLogger("frontdoor")
 NAME, VERSION = "abdi-delivery-harness", "0.1.0"
@@ -26,6 +26,8 @@ class FrontDoor:
         self.relay = McpClient(os.environ["SIMHOURS_RELAY_URL"], os.environ["SIMHOURS_RELAY_KEY"], timeout=40)
         self.pending: dict[str, asyncio.Future] = {}
         self.stopping = False
+        self.held: dict[str, list] = {}
+        pipeline.on_release = self.release_held
 
     # ---------------------------------------------------------------- contract tools
     def describe(self, _args):
@@ -33,7 +35,7 @@ class FrontDoor:
                 "harnesses": ["pi"], "models": self.pipeline.models_in_use()}
 
     async def submit_order(self, a):
-        order_id = a["order_id"]
+        order_id = scoped(a["order_id"], a.get("run_id"))
         existing = self.store.order(order_id)
         if existing:  # the same order twice is one order: give the first answer word for word
             return {"accepted": True, "product_id": existing["product_id"], "message": f"{existing['kind']} order accepted"}
@@ -45,11 +47,14 @@ class FrontDoor:
                      order_id, a.get("run_id"), kind, product_id, "queued", "queued", "",
                      a.get("request_text", ""), a.get("client_name", ""), json.dumps(a.get("world") or {}),
                      a.get("virtual_now", ""), json.dumps(a.get("model_gateway")), time.time(), time.time())
+        if kind == "change":  # from now on, no new ticket is decided under the old policy
+            self.pipeline.holding.add(self.pipeline.resolve_product(product_id, a.get("run_id")))
         self.pipeline.start(order_id)
         return {"accepted": True, "product_id": product_id, "message": f"{kind} order accepted"}
 
     def order_status(self, a):
-        o = self.store.order(a.get("order_id", ""))
+        o = self.store.order(scoped(a.get("order_id", ""), a.get("_run_id"))) or self.store.one(
+            "select * from orders where order_id like ? order by created desc", a.get("order_id", "") + "@%")
         if not o:
             return {"state": "failed", "note": "unknown order_id"}
         out = {"state": o["state"], "stage": o["stage"] or "", "note": (o["note"] or "")[:500]}
@@ -58,20 +63,28 @@ class FrontDoor:
         return out
 
     async def deliver(self, a, deadline_s: float):
-        rid = a["request_id"]
-        row = self.store.one("select * from deliveries where request_id=?", rid)
+        rid, key = a["request_id"], scoped(a["request_id"], a.get("_run_id"))
+        row = self.store.one("select * from deliveries where request_id=?", key)
         if row and row["status"] and row["result"]:
             return json.loads(row["result"])
-        if rid in self.pending:  # the same request is being worked on right now
-            return await asyncio.shield(self.pending[rid])
+        if key in self.pending:  # the same request is being worked on right now
+            return await asyncio.shield(self.pending[key])
         fut = asyncio.get_running_loop().create_future()
-        self.pending[rid] = fut
+        self.pending[key] = fut
         try:
             self.store.x("insert or ignore into deliveries (request_id, product_id, kind, virtual_now, payload, "
-                         "received, run_id) values (?,?,?,?,?,?,?)", rid, a.get("product_id"), a.get("kind"),
+                         "received, run_id) values (?,?,?,?,?,?,?)", key, a.get("product_id"), a.get("kind"),
                          a.get("virtual_now"), json.dumps(a.get("payload")), time.time(), a.get("_run_id"))
             body = {k: a.get(k) for k in ("product_id", "request_id", "kind", "virtual_now", "payload")}
             product_id = self.pipeline.resolve_product(a.get("product_id"), a.get("_run_id"))
+            if product_id in self.pipeline.holding:
+                result = {"request_id": rid, "status": "deferred",
+                          "summary": "accepted; held while a policy change goes live, then decided under it"}
+                self.held.setdefault(product_id, []).append((key, body))
+                self.store.x("update deliveries set status=?, summary=?, result=?, answered=? where request_id=?",
+                             "deferred", result["summary"], json.dumps(result), time.time(), key)
+                fut.set_result(result)
+                return result
             try:
                 version, out = await self.runtime.forward(product_id, "/deliver", body, timeout=max(5, deadline_s - 5))
                 result = {"request_id": rid, "status": out.get("status", "handled"),
@@ -84,11 +97,24 @@ class FrontDoor:
                           "summary": f"accepted; the app failed to finish in time ({type(e).__name__}) and will be retried by staff"}
             self.store.x("update deliveries set status=?, served_by_version=?, summary=?, result=?, answered=? "
                          "where request_id=?", result["status"], result.get("served_by_version"),
-                         result.get("summary"), json.dumps(result), time.time(), rid)
+                         result.get("summary"), json.dumps(result), time.time(), key)
             fut.set_result(result)
             return result
         finally:
-            self.pending.pop(rid, None)
+            self.pending.pop(key, None)
+
+    async def release_held(self, product_id: str):
+        """Give every held delivery to the live version, in the order it arrived. The stored answer to
+        Sim Hours stays the first one; the row records what happened and which version did it."""
+        for key, body in self.held.pop(product_id, []):
+            try:
+                version, out = await self.runtime.forward(product_id, "/deliver", body, timeout=110)
+                self.store.x("update deliveries set status=?, served_by_version=?, summary=? where request_id=?",
+                             out.get("status", "handled"), version, "held for the change; then: " + str(out.get("summary", ""))[:1900],
+                             key)
+            except Exception as e:
+                log.exception("held delivery %s failed", body["request_id"])
+                self.store.x("update deliveries set summary=? where request_id=?", f"held; then failed: {e}"[:500], key)
 
     async def webhook(self, item):
         wid = item.get("webhook_id") or item.get("message_id")
@@ -136,6 +162,7 @@ class FrontDoor:
             elif tool == "submit_order":
                 out = await self.submit_order(args)
             elif tool == "order_status":
+                args["_run_id"] = item.get("run_id")
                 out = self.order_status(args)
             elif tool == "deliver":
                 args["_run_id"] = item.get("run_id")

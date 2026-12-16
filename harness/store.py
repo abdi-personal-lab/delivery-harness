@@ -31,6 +31,15 @@ create table if not exists releases (
 """
 
 
+def scoped(key: str, run_id: str | None) -> str:
+    """Sim Hours reuses order and request ids in every run, so the harness keys them by run."""
+    return f"{key}@{run_id[-12:]}" if run_id else key
+
+
+def raw(key: str) -> str:
+    return key.rsplit("@", 1)[0]
+
+
 class Store:
     def __init__(self, path: Path = DB_PATH):
         path.parent.mkdir(parents=True, exist_ok=True)

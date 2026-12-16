@@ -43,7 +43,7 @@ def unwrap(name: str, data):
     if isinstance(data, dict) and isinstance(data.get("data"), dict) and "response" in data["data"]:
         inner = data["data"]
         resp = inner.get("response")
-        if inner.get("status") == "error" or data.get("ok") is False:
+        if inner.get("status", "ok") != "ok" or data.get("ok") is False:
             raise ToolError(name, json.dumps(resp if resp is not None else data.get("error")))
         return resp
     if isinstance(data, dict) and data.get("ok") is False:

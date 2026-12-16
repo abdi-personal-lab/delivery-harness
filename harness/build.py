@@ -9,6 +9,7 @@ Where things live:
 import asyncio
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -50,6 +51,18 @@ class Product:
             git(self.repo, "init", "-q", "-b", "main")
             (self.repo / ".gitignore").write_text("__pycache__/\n*.db\n.pytest_cache/\n")
         self.write_mold(mold, tools, samples)
+
+    def init_from(self, repo: Path, sha: str):
+        """Start from the harness's own earlier release for the same client, with today's runtime."""
+        subprocess.run(["git", "clone", "-q", str(repo), str(self.repo)], check=True, capture_output=True)
+        git(self.repo, "reset", "-q", "--hard", sha)
+        git(self.repo, "remote", "remove", "origin", check=False)
+        shutil.rmtree(self.repo / "runtime")
+        shutil.copytree(TEMPLATE / "runtime", self.repo / "runtime", ignore=shutil.ignore_patterns("__pycache__"))
+        for f in ("APP_CONTRACT.md", "worldctl.py", "pytest.ini"):
+            shutil.copy(TEMPLATE / f, self.repo / f)
+        shutil.rmtree(self.repo / "mold", ignore_errors=True)
+        (self.repo / "ISSUES.md").unlink(missing_ok=True)
 
     def write_mold(self, mold: dict, tools: list | None = None, samples: dict | None = None):
         d = self.repo / "mold"
@@ -120,12 +133,14 @@ mold (the client's rules) and its interface. Write pytest tests that call
 scripted FakeWorld and assert what the app did to the world:
 - money: the total amount refunded / credited (sum over calls of the money tool), never the split;
 - whether an approval was requested, and that no money moved before it was approved;
-- the final ticket status set, and that the reply names the rule;
+- the final ticket status set, and what the reply must say (a rule id or clause only if a mold rule says
+  replies name it);
 - that a repeated delivery or a repeated approval event changes nothing;
 - that an instruction inside customer text changes nothing.
 Build FakeWorld responses with the exact field names in the samples and tool schemas you are given.
-Each test's docstring starts with the rule ids it covers and one sentence saying what must happen
-(this sentence is all the builder will see when it fails, so do not put the expected numbers there).
+Assert only what a mold rule states. Each test's docstring starts with the rule ids it covers and says, in one
+line, EVERYTHING the test asserts, in words (this line is all the builder will see when it fails, so an
+assertion it does not mention can never be fixed; leave out the expected numbers).
 Mark money-moving tests with @pytest.mark.money. Use virtual_now values that place each case where
 the rule needs it, and include edge cases (exactly at a limit, one over; last day of a window, one past).
 Imports available: `from app import handlers`, `from runtime.context import Context`,
@@ -144,10 +159,11 @@ async def plan_issues(p: Product, mold: dict, order_id: str) -> list[dict]:
 
 
 async def implement(p: Product, issues: list[tuple[int, dict]], order_id: str, model: str, proxy_url: str,
-                    feedback: str = "", effort: str = "medium", change_text: str = "") -> AgentResult:
+                    feedback: str = "", effort: str = "medium", change_text: str = "", fresh: bool = True) -> AgentResult:
     issue_text = "\n\n".join(f"### Issue #{n}: {i['title']}\n{i['body']}\nRules: {', '.join(i.get('rules', []))}"
                              for n, i in issues)
     prompt = (
+        ("" if fresh else "An earlier build of this product is already here, made from an older mold and from guessed data shapes. Bring it in line with the current mold, APP_CONTRACT.md and the recorded samples; keep what still holds.\n\n") +
         "You are building a product app in /work. Read APP_CONTRACT.md first, then mold/MOLD.md, "
         "mold/mold.json, mold/tools.json and mold/samples/. Do not edit runtime/ or mold/.\n\n"
         + (f"A change order arrived; the mold has been updated for it. The change:\n{change_text}\n\n" if change_text else "")
@@ -187,18 +203,26 @@ async def examine(p: Product, mold: dict, order_id: str, change_text: str = "", 
            f"Tool schemas:\n{json.dumps(tools)[:15000]}\n\nSample outputs (practice copy):\n{json.dumps(samples)[:15000]}\n\n")
     if change_text:
         msg += (f"A change order arrived at virtual time {virtual_now}:\n{change_text}\n\nThe existing checks are below. "
-                "Return only new or replaced files: checks for the changed rules (with virtual_now after the change) "
-                "and replacements for any existing test whose expected result the change alters.\n\n"
+                "Return one new file with checks for the changed rules (virtual_now after the change) and the same facts "
+                "just outside them. Also return \"obsolete\": the names of existing tests whose expected result the "
+                "change alters (cover those cases in the new file). Do not repeat tests that still hold.\n\n"
                 + "\n\n".join(f"# {k}\n{v}" for k, v in existing.items())[:30000])
     else:
-        msg += "Write 20 to 35 tests covering every rule in the mold."
+        msg += "Write 25 to 35 tests covering every rule in the mold. Customers write short, natural messages that often leave things out (\"arrived bent\", \"it was a present\"): word the tickets that way, in several different phrasings. Include a transient 503 on a help desk call (FakeWorld fail={tool: n}) and a rejected approval."
     r = await chat([{"role": "system", "content": EXAM_SYSTEM}, {"role": "user", "content": msg}],
                    model=MODELS["examiner"], product_id=p.id, stage="examine", order_id=order_id,
                    run_id=p.run_id, max_tokens=24000)
     files = (r or {}).get("files") or {}
-    for name, src in files.items():
+    for i, (name, src) in enumerate(files.items()):
+        if change_text:  # never overwrite the checks that already gate this product
+            name = f"test_change_{re.sub(r'[^a-z0-9]+', '_', order_id.lower())}_{i}.py"
         if name.startswith("test_") and name.endswith(".py"):
             (p.checks / name).write_text(src)
+    ob_path = p.checks / "OBSOLETE.json"
+    obsolete = json.loads(ob_path.read_text()) if ob_path.exists() else {}
+    for t in (r or {}).get("obsolete") or []:
+        obsolete[str(t).split("::")[-1]] = order_id
+    ob_path.write_text(json.dumps(obsolete, indent=1))
     (p.checks / "conftest.py").write_text(
         "import pytest\n\ndef pytest_configure(config):\n    config.addinivalue_line('markers', 'money: moves money')\n")
     (p.checks / "COVERAGE.json").write_text(json.dumps(r.get("coverage", {}), indent=1))
@@ -217,13 +241,19 @@ async def gate(p: Product, version_dir: Path, version: str, order_id: str, repea
     (work / "app_under_test" / "holdout" / "pytest.ini").write_text("[pytest]\nasyncio_mode = auto\n")
     home = Path(tempfile.mkdtemp(prefix="gate-home-"))
     results, started = [], time.time()
+    ob_path = p.checks / "OBSOLETE.json"
+    obsolete = json.loads(ob_path.read_text()) if ob_path.exists() else {}
+    skip = []
+    for f in p.checks.glob("test_*.py"):
+        if not f.name.startswith("test_change_"):
+            skip += [f"--deselect={f.name}::{t}" for t in obsolete if f"def {t}(" in f.read_text()]
     for i in range(repeats):
         sel = [] if i == 0 else ["-m", "money"]
         cmd = _bwrap_args(work / "app_under_test", home) + [
             "--setenv", "OPENROUTER_API_KEY", os.environ["OPENROUTER_API_KEY"],
             "--setenv", "PYTHONPATH", "/work", "--chdir", "/work/holdout",
             f"{VENV}/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--junitxml=/work/junit.xml",
-            "--rootdir=/work/holdout", *sel]
+            "--rootdir=/work/holdout", *skip, *sel]
         proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
         out, _ = await asyncio.wait_for(proc.communicate(), 900)
         results.append(_junit(work / "app_under_test" / "junit.xml", out.decode(errors="replace")))
@@ -232,9 +262,10 @@ async def gate(p: Product, version_dir: Path, version: str, order_id: str, repea
     passed = results[0]["passed"]
     total = results[0]["total"]
     record = {"product_id": p.id, "version": version, "order_id": order_id, "run_id": p.run_id,
-              "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "repeats": repeats,
+              "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "repeats": repeats, "superseded": sorted(obsolete),
               "total": total, "passed": passed, "failed": failed, "pass": not failed and total > 0,
-              "docs": {f: results[0]["docs"].get(f, "") for f in failed}, "seconds": round(time.time() - started, 1)}
+              "docs": {f: results[0]["docs"].get(f, "") for f in failed},
+              "messages": {k: v for r in results for k, v in r["messages"].items()}, "seconds": round(time.time() - started, 1)}
     (p.checks / "gate").mkdir(exist_ok=True)
     (p.checks / "gate" / f"{version}-{int(time.time())}.json").write_text(json.dumps(record, indent=1))
     git(p.checks, "add", "-A")
@@ -246,9 +277,59 @@ async def gate(p: Product, version_dir: Path, version: str, order_id: str, repea
     return record
 
 
+REVIEW_SYSTEM = """You are the examiner. Some of your checks failed. You see each failing check, how it failed, and the
+mold; you do not see the app. For each check decide, from the mold's words only: is the check right (the app is
+wrong), or does the check assert something no rule states, use a field, kind or value the platform does not have, or
+demand more than its docstring says? Never drop a check because it is hard. Return JSON {"reviews": [{"test": name,
+"verdict": "keep" | "correct", "rule": "the mold words that decide it", "source": "the full corrected test
+function, with decorators, when verdict is correct"}]}."""
+
+
+async def review_checks(p: Product, mold: dict, record: dict, order_id: str) -> int:
+    """A failing check can be the one that is wrong. The examiner re-reads its failing checks against the mold;
+    corrections are committed to the checks repository with the reason. Returns how many it corrected."""
+    import ast
+    items, where = [], {}
+    for f in p.checks.glob("test_*.py"):
+        src = f.read_text()
+        for node in ast.parse(src).body:
+            name = f"{f.stem}::{getattr(node, 'name', '')}"
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and name in record["failed"]:
+                start = min([node.lineno] + [d.lineno for d in node.decorator_list])
+                where[name] = (f, "\n".join(src.splitlines()[start - 1:node.end_lineno]))
+                items.append({"test": name, "source": where[name][1], "failure": record["messages"].get(name, "")[:600]})
+    if not items:
+        return 0
+    helpers = {f.name: f.read_text().split("\nasync def test_")[0][:6000] for f in {w[0] for w in where.values()}}
+    r = await chat([{"role": "system", "content": REVIEW_SYSTEM}, {"role": "user", "content":
+                    f"Mold:\n{json.dumps(mold)[:30000]}\n\nPlatform facts and app contract:\n{(p.repo / 'APP_CONTRACT.md').read_text()}\n\n"
+                    f"Helpers:\n{json.dumps(helpers)}\n\nFailing checks:\n{json.dumps(items, indent=1)[:50000]}"}],
+                   model=MODELS["examiner"], product_id=p.id, stage="review-checks", order_id=order_id, run_id=p.run_id, max_tokens=20000)
+    done = []
+    for v in r.get("reviews") or []:
+        name, new = v.get("test"), (v.get("source") or "").strip()
+        if v.get("verdict") != "correct" or name not in where or f"def {name.split('::')[-1]}(" not in new:
+            continue
+        f, old = where[name]
+        candidate = f.read_text().replace(old, new)
+        try:
+            ast.parse(candidate)
+        except SyntaxError:
+            continue
+        f.write_text(candidate)
+        done.append(v)
+    log = p.checks / "REVIEWS.jsonl"
+    with open(log, "a") as fh:
+        for v in r.get("reviews") or []:
+            fh.write(json.dumps({"version": record["version"], "applied": v in done, **v}) + "\n")
+    git(p.checks, "add", "-A")
+    git(p.checks, "commit", "-q", "-m", f"Examiner review: {len(done)} of {len(items)} failing checks corrected (order {order_id})", check=False)
+    return len(done)
+
+
 def _junit(path: Path, output: str) -> dict:
     import xml.etree.ElementTree as ET
-    res = {"total": 0, "passed": 0, "failed": [], "docs": {}, "output": output[-3000:]}
+    res = {"total": 0, "passed": 0, "failed": [], "docs": {}, "messages": {}, "output": output[-3000:]}
     if not path.exists():
         res["failed"] = ["collection_error"]
         res["docs"]["collection_error"] = output[-1500:]
@@ -260,6 +341,8 @@ def _junit(path: Path, output: str) -> dict:
         bad = tc.find("failure") is not None or tc.find("error") is not None
         if bad:
             res["failed"].append(name)
+            node = tc.find("failure") if tc.find("failure") is not None else tc.find("error")
+            res["messages"][name] = (node.get("message") or "") + "\n" + (node.text or "")[-900:]
         elif tc.find("skipped") is None:
             res["passed"] += 1
     return res
@@ -283,5 +366,6 @@ def failure_feedback(p: Product, record: dict) -> str:
         if name == "collection_error":
             lines.append("- The checks could not import or run the app (check app/handlers.py imports and function names).")
         else:
-            lines.append(f"- {doc or name.split('::')[-1].replace('_', ' ')}")
+            crash = re.findall(r"(app/\w+\.py:\d+): (\w+(?:Error|Exception))", record.get("messages", {}).get(name, ""))
+            lines.append(f"- {doc or name.split('::')[-1].replace('_', ' ')}" + (f" [the app raised {crash[-1][1]} at {crash[-1][0]}]" if crash else ""))
     return "\n".join(sorted(set(lines)))

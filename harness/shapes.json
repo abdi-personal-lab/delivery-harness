@@ -1,0 +1,250 @@
+{
+ "policy_list": {
+  "answers": [
+   {
+    "pages": [
+     {
+      "id": "<id>",
+      "title": "<title>",
+      "updated": "2026-01-10"
+     }
+    ]
+   }
+  ],
+  "errors": []
+ },
+ "helpdesk_get_ticket": {
+  "answers": [
+   {
+    "merged_into": "",
+    "notes": 0,
+    "replies": 0,
+    "text": "<text>",
+    "ticket": {
+     "channel": "email",
+     "created_at": "2026-01-15T10:00:00-05:00",
+     "customer": "<customer>",
+     "email": "customer@example.com",
+     "id": "<id>",
+     "order_id": "<order_id>",
+     "status": "open",
+     "text": "<text>"
+    },
+    "ticket_id": "<ticket_id>"
+   }
+  ],
+  "errors": [
+   "ticket_unknown",
+   "service_unavailable"
+  ]
+ },
+ "payments_get_order": {
+  "answers": [
+   {
+    "customer": "<customer>",
+    "delivered_on": "2026-01-10",
+    "dispute_open": false,
+    "email": "customer@example.com",
+    "gift": false,
+    "id": "<id>",
+    "lines": [
+     {
+      "line_id": "L1",
+      "credited": 0,
+      "final_sale": false,
+      "list_price": 12300,
+      "name": "<name>",
+      "paid": 12300,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 12300,
+      "sku": "<sku>"
+     }
+    ]
+   },
+   {
+    "customer": "<customer>",
+    "delivered_on": "2026-01-10",
+    "dispute_open": false,
+    "email": "customer@example.com",
+    "gift": false,
+    "id": "<id>",
+    "lines": [
+     {
+      "line_id": "L1",
+      "credited": 0,
+      "final_sale": false,
+      "list_price": 12300,
+      "name": "<name>",
+      "paid": 12300,
+      "parts": [
+       {
+        "list_price": 12300,
+        "name": "<name>",
+        "part_id": "<part_id>"
+       },
+       {
+        "list_price": 12300,
+        "name": "<name>",
+        "part_id": "<part_id>"
+       }
+      ],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 12300,
+      "sku": "<sku>"
+     }
+    ]
+   }
+  ],
+  "errors": [
+   "order_unknown"
+  ]
+ },
+ "policy_read": {
+  "answers": [
+   {
+    "page": {
+     "text": "<text>",
+     "title": "<title>",
+     "updated": "2026-01-10"
+    }
+   }
+  ],
+  "errors": []
+ },
+ "payments_find_orders": {
+  "answers": [
+   {
+    "order_ids": []
+   }
+  ],
+  "errors": []
+ },
+ "helpdesk_customer_returns": {
+  "answers": [
+   {
+    "count": 0,
+    "customer": "<customer>",
+    "days": 1,
+    "returns": []
+   },
+   {
+    "count": 1,
+    "customer": "<customer>",
+    "days": 1,
+    "returns": [
+     {
+      "date": "2026-01-10",
+      "order_id": "<order_id>"
+     },
+     {
+      "date": "2026-01-10",
+      "order_id": "<order_id>"
+     }
+    ]
+   }
+  ],
+  "errors": [
+   "service_unavailable"
+  ]
+ },
+ "teamchat_get_approval": {
+  "answers": [
+   {
+    "approval": {
+     "amount": 12300,
+     "channel": "refund-approvals",
+     "minute": 0,
+     "reason": "<reason>",
+     "status": "pending",
+     "subject": "<subject>"
+    }
+   }
+  ],
+  "errors": [
+   "approval_unknown"
+  ]
+ },
+ "teamchat_request_approval": {
+  "answers": [
+   {
+    "approval_id": "<approval_id>",
+    "ok": true,
+    "status": "pending"
+   }
+  ],
+  "errors": []
+ },
+ "teamchat_post": {
+  "answers": [
+   {
+    "channel": "refund-approvals",
+    "ok": true,
+    "post_no": 1
+   }
+  ],
+  "errors": []
+ },
+ "helpdesk_note": {
+  "answers": [
+   {
+    "note_no": 1,
+    "ok": true
+   }
+  ],
+  "errors": [
+   "service_unavailable"
+  ]
+ },
+ "helpdesk_set_status": {
+  "answers": [
+   {
+    "ok": true,
+    "status": "with_person"
+   }
+  ],
+  "errors": [
+   "service_unavailable"
+  ]
+ },
+ "helpdesk_reply": {
+  "answers": [
+   {
+    "ok": true,
+    "reply_no": 1
+   }
+  ],
+  "errors": [
+   "service_unavailable"
+  ]
+ },
+ "payments_refund": {
+  "answers": [
+   {
+    "ok": true,
+    "refund_id": "<refund_id>",
+    "remaining": 12300,
+    "status": "pending"
+   }
+  ],
+  "errors": []
+ },
+ "payments_label": {
+  "answers": [
+   {
+    "free": false,
+    "label_id": "<label_id>",
+    "ok": true
+   }
+  ],
+  "errors": []
+ },
+ "payments_replacement": {
+  "answers": [],
+  "errors": [
+   "out_of_stock"
+  ]
+ }
+}

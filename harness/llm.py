@@ -15,7 +15,7 @@ MODELS = {
     "planner": "anthropic/claude-sonnet-5.5",      # discovery questions and the mold
     "examiner": "openai/gpt-6-luna-pro",           # writes the holdout checks: another provider than the builders
     "builder_cheap": "openrouter/deepseek/deepseek-v4.1-flash-1017",
-    "builder_strong": "openrouter/anthropic/claude-sonnet-5.5",
+    "builder_strong": os.environ.get("BUILDER_MODEL", "openrouter/anthropic/claude-sonnet-5.5"),
     "app": "anthropic/claude-haiku-5.5",           # reads customer text inside the product app
 }
 

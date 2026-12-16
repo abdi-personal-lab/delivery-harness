@@ -118,6 +118,8 @@ async def run_pi(work: Path, prompt: str, model: str, effort: str = "medium",
         proc.kill()
         res.error = f"timed out after {timeout_s} s"
     finally:
+        if proc.returncode is None:  # a cancelled or timed-out stage stops its agent too
+            proc.kill()
         shutil.rmtree(home, ignore_errors=True)
     res.seconds = round(time.monotonic() - started, 1)
     if not res.error:

@@ -31,7 +31,7 @@ class World:
     async def list_tools(self):
         return await self.mcp.list_tools()
 
-    async def call(self, tool: str, args: dict | None = None, attempts: int = 5) -> dict:
+    async def call(self, tool: str, args: dict | None = None, attempts: int = 11) -> dict:
         args = dict(args or {})
         delay = 0.5
         for attempt in range(attempts):
@@ -53,7 +53,7 @@ class World:
             # Sim Hours wraps each answer: {"ok", "data": {"status", "response"}, "error"}.
             if isinstance(data, dict) and isinstance(data.get("data"), dict) and "response" in data["data"]:
                 inner = data["data"]
-                if inner.get("status") == "error" or data.get("ok") is False:
+                if inner.get("status", "ok") != "ok" or data.get("ok") is False:
                     msg = json.dumps(inner.get("response") if inner.get("response") is not None else data.get("error"))
                     if any(t in msg.lower() for t in TRANSIENT) and attempt < attempts - 1:
                         await asyncio.sleep(delay)

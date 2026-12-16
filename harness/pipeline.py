@@ -8,17 +8,20 @@ import re
 import time
 from pathlib import Path
 
-from .build import Product, examine, failure_feedback, gate, implement, plan_issues
-from .discovery import ROUND1, ROUND2, Discovery
+from .build import Product, examine, failure_feedback, gate, implement, plan_issues, review_checks
+from .discovery import CONFIRM_EXTRA, ROUND1, ROUND2, ROUND3, Discovery, patch_mold
 from .ledger import ledger_row
 from .llm import MODELS, chat
 from .mcpc import McpClient, ToolError
 from .runtime import Runtime
-from .store import ROOT, Store
+from .store import ROOT, Store, raw
 from .worldproxy import WorldProxy
 
 log = logging.getLogger("pipeline")
 RELEASES = ROOT / "releases.jsonl"
+SHAPES = ROOT / "harness" / "shapes.json"   # recorded tool answers with their values replaced
+KILL = ROOT / "state" / "KILL"              # create this file to stop all building
+ORDER_BUDGET_USD = float(os.environ.get("ORDER_BUDGET_USD", "2.5"))
 
 SAMPLE_SYSTEM = """You choose read-only tool calls that show the data shapes an app will handle. From the
 brief and the tool list, pick up to 8 calls of read tools (get, find, search, list, read) with arguments
@@ -36,13 +39,15 @@ class Pipeline:
         self.tasks: dict[str, asyncio.Task] = {}
         self.products: dict[str, Product] = {}
         self.locks: dict[str, asyncio.Lock] = {}
+        self.holding: set[str] = set()   # products with a change order in progress
+        self.on_release = None           # set by the front door: delivers what was held
 
     def models_in_use(self):
         return sorted({MODELS["planner"], MODELS["examiner"], MODELS["app"],
                        MODELS["builder_cheap"].split("/", 1)[1], MODELS["builder_strong"].split("/", 1)[1]})
 
     def new_product_id(self, a: dict) -> str:
-        return f"{slug(a.get('client_name') or 'client')}-{slug(a.get('order_id', ''))[:8]}"
+        return f"{slug(a.get('client_name') or 'client')}-{slug(a.get('run_id') or a.get('order_id', ''))[-8:]}"
 
     def resolve_product(self, product_id: str | None, run_id: str | None) -> str:
         if product_id and (self.store.product(product_id) or product_id in self.runtime.live):
@@ -82,6 +87,30 @@ class Pipeline:
             self._status(order_id, "failed", "error", f"{type(e).__name__}: {e}")
 
     # ------------------------------------------------------------------ helpers
+    def spent(self, order_id: str) -> float:
+        total = 0.0
+        for f in (ROOT / "ledger").glob("*.jsonl"):
+            for line in f.read_text().splitlines():
+                row = json.loads(line)
+                if row.get("order_id") == order_id and row.get("run_id") == (self.store.order(order_id) or {}).get("run_id"):
+                    total += row.get("cost_usd") or 0
+        return total
+
+    def guard(self, order_id: str):
+        if KILL.exists():
+            raise RuntimeError("stopped by the kill switch (state/KILL)")
+
+    def earlier_release(self, client: str, pid: str) -> tuple[Path, str] | None:
+        """The last first-version release the harness made for the same client (not one built under a change order)."""
+        if not RELEASES.exists():
+            return None
+        rows = [json.loads(l) for l in RELEASES.read_text().splitlines()]
+        for r in reversed(rows):
+            repo = ROOT / "work" / "products" / r["product_id"] / "repo"
+            if r["kind"] == "new_product" and r["product_id"] != pid and r["product_id"].startswith(slug(client) + "-") and repo.exists():
+                return repo, r["commit"]
+        return None
+
     def _world(self, o) -> McpClient:
         w = json.loads(o["world"] or "{}")
         return McpClient(w["mcp_url"], w["factory_token"], timeout=60)
@@ -106,7 +135,10 @@ class Pipeline:
                            {"role": "user", "content": json.dumps({"view": ctx.get("view"), "tools": reads})[:20000]}],
                           model=MODELS["planner"], product_id=p.id, stage="discovery:samples", order_id=order_id,
                           run_id=p.run_id, max_tokens=2000)
-        out = {}
+        # Shapes recorded from the real services in earlier runs, for the tools this world has.
+        names = {t["name"] for t in ctx["tools"]}
+        known = json.loads(SHAPES.read_text()) if SHAPES.exists() else {}
+        out = {f"{k}__recorded": v for k, v in known.items() if k in names}
         for c in (plan.get("calls") or [])[:8]:
             if c.get("tool") not in {t["name"] for t in reads}:
                 continue
@@ -117,7 +149,7 @@ class Pipeline:
         return out
 
     async def _build_and_gate(self, p: Product, o: dict, mold: dict, issues: list, world: McpClient,
-                              version: str, change_text: str = "", first_model: str | None = None) -> tuple[str, dict]:
+                              version: str, change_text: str = "", fresh: bool = True) -> tuple[str, dict]:
         """Implement and examine in parallel, then gate; on failure, feed back what must hold and try
         again, stepping up the builder model on the last attempt. Returns (commit, gate record)."""
         order_id = o["order_id"]
@@ -128,10 +160,13 @@ class Pipeline:
                 await world.call("practice_reset")
             except ToolError:
                 pass
-            plan = [first_model or MODELS["builder_cheap"], MODELS["builder_cheap"], MODELS["builder_strong"]]
+            # Routing, from attempt 1's ledger: the cheap builder took 43 min for 23/26 checks; the strong one fixed
+            # the rest in 5 min. A build that blocks a live shift goes to the strong model only.
+            plan = [MODELS["builder_strong"]] * (2 if change_text else 3)
+            self.guard(order_id)
             self._status(order_id, "building", "implement+examine", f"builder {plan[0]}")
             impl, _cov = await asyncio.gather(
-                implement(p, issues, order_id, plan[0], proxy_url, change_text=change_text),
+                implement(p, issues, order_id, plan[0], proxy_url, change_text=change_text, fresh=fresh),
                 examine(p, mold, order_id, change_text=change_text, virtual_now=o.get("virtual_now", "")))
             record, sha = {}, ""
             for attempt in range(len(plan)):
@@ -140,16 +175,26 @@ class Pipeline:
                 record = await gate(p, p.export(f"{version}-rc{attempt + 1}", sha), version, order_id)
                 if record["pass"]:
                     break
+                self.guard(order_id)
+                # A wrong check would send the builder after something it can never satisfy.
+                self._status(order_id, "testing", "examiner reviews failing checks", f"{len(record['failed'])} failing")
+                if await review_checks(p, mold, record, order_id):
+                    record = await gate(p, p.export(f"{version}-rc{attempt + 1}b", sha), version, order_id)
+                    if record["pass"]:
+                        break
                 if attempt + 1 >= len(plan):
+                    break
+                if self.spent(order_id) >= ORDER_BUDGET_USD:
+                    ledger_row(product_id=p.id, run_id=p.run_id, order_id=order_id, stage="budget",
+                               outcome=f"order budget ${ORDER_BUDGET_USD} reached; no further attempt")
                     break
                 model = plan[attempt + 1]
                 ledger_row(product_id=p.id, run_id=p.run_id, order_id=order_id, stage="route",
                            outcome=f"gate failed {record['passed']}/{record['total']}; next builder {model}",
-                           model=model, reason="step up after repeated gate failure" if model == MODELS["builder_strong"]
-                           else "retry on the same tier with the failing rules")
+                           model=model, reason="retry on the same tier with the failing rules")
                 self._status(order_id, "building", f"fix attempt {attempt + 2}", f"{len(record['failed'])} checks failing; builder {model}")
                 await implement(p, issues, order_id, model, proxy_url, feedback=failure_feedback(p, record),
-                                change_text=change_text, effort="high" if model == MODELS["builder_strong"] else "medium")
+                                change_text=change_text, fresh=False)
             return sha, record
         finally:
             await proxy.stop()
@@ -199,6 +244,8 @@ class Pipeline:
             await disc.interview(ctx, 1, ROUND1)
             self._status(order_id, "discovering", "interview round 2")
             await disc.interview(ctx, 2, ROUND2)
+            self._status(order_id, "discovering", "confirmation round")
+            await disc.interview(ctx, 3, ROUND3, extra=CONFIRM_EXTRA)
             self._status(order_id, "discovering", "mold")
             mold = await disc.write_mold(ctx)
             mold["version"] = "1.0.0"
@@ -209,6 +256,11 @@ class Pipeline:
 
         if "issues" not in cp:
             self._status(order_id, "building", "repository")
+            base = self.earlier_release(o["client_name"], pid)
+            if base and not p.repo.exists():
+                p.init_from(*base)
+                cp["base"] = base[1]
+                ledger_row(product_id=pid, run_id=run_id, order_id=order_id, stage="base", outcome=f"started from own release {base[1][:12]}", commit=base[1])
             p.init_repo(mold, ctx["tools"], samples)
             await p.ensure_github(f"{o['client_name']}: built by abdi-delivery-harness from order {order_id}")
             if p.gh:
@@ -226,7 +278,7 @@ class Pipeline:
         if cp.get("gh"):
             p.gh = tuple(cp["gh"])
 
-        sha, record = await self._build_and_gate(p, o, mold, issues, world, "1.0.0")
+        sha, record = await self._build_and_gate(p, o, mold, issues, world, "1.0.0", fresh="base" not in cp)
         if not record.get("pass"):
             ledger_row(product_id=pid, run_id=run_id, order_id=order_id, stage="gate-override",
                        outcome=f"released with {len(record.get('failed', []))} failing checks after all attempts",
@@ -236,13 +288,23 @@ class Pipeline:
                    "notes": f"gate {record.get('passed')}/{record.get('total')}" + ("" if record.get("pass") else " (override)")}
         if p.gh:
             release["repo_url"] = p.gh[1]
-        r = await world.call("mark_build_complete", {"order_id": order_id, "release": release})
+        r = await world.call("mark_build_complete", {"order_id": raw(order_id), "release": release})
         self._release_row(p, o, "1.0.0", sha, record, "new_product")
         self.store.set_order(order_id, release="1.0.0")
         self._status(order_id, "live", "released", json.dumps(r)[:300])
 
     # ------------------------------------------------------------------ change order
     async def change(self, o: dict):
+        pid = self.resolve_product(o["product_id"], o["run_id"])
+        try:
+            # New work is held while the change is built; after 8 minutes it goes to whatever version is live.
+            await asyncio.wait_for(self._change(o), 480)
+        finally:
+            self.holding.discard(pid)
+            if self.on_release:
+                await self.on_release(pid)
+
+    async def _change(self, o: dict):
         order_id, run_id = o["order_id"], o["run_id"]
         pid = self.resolve_product(o["product_id"], run_id)
         self.store.set_order(order_id, product_id=pid)
@@ -262,13 +324,7 @@ class Pipeline:
             version = f"{major}.{int(minor) + 1}.0"
             self._status(order_id, "discovering", "change questions")
             disc = Discovery(world, o, pid, run_id)
-            ctx = {"request": o["request_text"], "client": o["client_name"], "view": None, "policies": [],
-                   "tools": [{"name": t.name, "description": t.description} for t in await world.list_tools()]}
-            await disc.interview(ctx, 3, 3, extra=(
-                f"\n\nThis is a CHANGE ORDER at virtual time {o['virtual_now']}:\n{o['request_text']}\n"
-                f"Current rules:\n{json.dumps(current.get('rules', []))[:12000]}\n"
-                "Ask only what you must to apply it exactly (effective time, edges). Zero questions is fine."))
-            mold = await disc.write_mold(ctx, previous=current, change_text=f"(virtual time {o['virtual_now']}) {o['request_text']}")
+            mold = await patch_mold(disc, current, o["request_text"], o["virtual_now"])
             mold["version"] = version
             mold.setdefault("decisions", []).append({"decision": f"Change order {order_id} applies from virtual time {o['virtual_now']}",
                                                      "reason": o["request_text"][:300]})
@@ -276,13 +332,12 @@ class Pipeline:
             n = await p.issue(f"Change order: {o['request_text'][:80]}", f"Order {order_id} at virtual time {o['virtual_now']}.\n\n{o['request_text']}")
             p.commit(f"Mold {version} for change order (run {run_id}, order {order_id}, stage discovery)\n\nRefs #{n}")
             issue = {"title": "Apply the change order", "body": o["request_text"], "rules": []}
-            sha, record = await self._build_and_gate(p, o, mold, [(n, issue)], world, version, change_text=o["request_text"],
-                                                     first_model=MODELS["builder_strong"])
+            sha, record = await self._build_and_gate(p, o, mold, [(n, issue)], world, version, change_text=o["request_text"], fresh=False)
             if not record.get("pass"):
                 ledger_row(product_id=pid, run_id=run_id, order_id=order_id, stage="gate-override",
                            outcome=f"change released with {len(record.get('failed', []))} failing checks", commit=sha)
             await self._deploy(p, o, version, sha)
-            r = await world.call("report_change_live", {"order_id": order_id, "version": version, "commit_sha": sha})
+            r = await world.call("report_change_live", {"order_id": raw(order_id), "version": version, "commit_sha": sha})
             prod["data"]["mold"] = mold
             self.store.put_product(pid, data=prod["data"])
             self._release_row(p, o, version, sha, record, "change")

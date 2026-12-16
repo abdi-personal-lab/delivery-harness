@@ -24,7 +24,7 @@ Split the code so the rules are plain functions you can test without the network
 ## What the context gives you
 
 - `await ctx.world.call(tool, args)` calls a service tool and returns its JSON. It already retries
-  transient errors (503, time-outs) with the same arguments. A tool error raises
+  transient errors (503, time-outs) for about 40 s with the same arguments, so do not add your own retries. A tool error raises
   `runtime.world.WorldError` (`.code`, `.message`). Tool names and input schemas: `mold/tools.json`.
   Sample outputs from the practice copy: `mold/samples/`.
 - `ctx.state`: shared SQLite key-value store used by every version of the app:
@@ -47,7 +47,12 @@ Split the code so the rules are plain functions you can test without the network
    when it is approved under the approval id, answer `deferred`, and act in `handle_webhook`.
 5. Answer every delivery within its deadline (aim for under 30 s). If a service keeps failing,
    answer `deferred` with a summary rather than hang.
-6. Every reply to a customer follows the mold's reply style and names the rule it rests on.
+6. Every reply to a customer follows the mold's reply style. It names a rule or clause only when the mold
+   says replies must; the mold's own ids mean nothing to a customer otherwise.
+
+7. Never hide a bug as a decision. Handing a ticket to a person is a decision the mold's rules make.
+   An unexpected exception is not: log it with `ctx.log.exception` and let it propagate.
+8. Ask the customer only for what a rule says to ask for. Otherwise take the customer's statement as given.
 
 ## Tests
 
@@ -67,7 +72,13 @@ between builds).
   a service error (for example `{"error": "exceeds_remaining"}`) raises `WorldError` with `.code`.
 - `helpdesk_get_ticket` returns `{ticket_id, ticket, text, replies, merged_into}`: read the
   customer's message from the **top-level `text`**; `ticket` holds customer, order id, channel, status.
+- `replies` and `notes` on a ticket are **counts (integers)**, not lists.
+- The files in `mold/samples/` were recorded from the real services (values replaced). Trust their
+  field names and types over any description; open every sample you rely on.
 - Team chat channel names go without `#` (for example `refund-approvals`).
+- Every customer message arrives as kind `ticket.created`; scheduled work arrives as `schedule.<job>`.
+  Treat any other `ticket.*` kind as a ticket too. Never reject a delivery because its kind is unfamiliar
+  if it carries a `ticket_id`.
 - A delivery's `payload` for `ticket.created` is `{"ticket_id", "order_id"}`; `order_id` is empty when
   the customer gave none.
 - Webhooks: `approval.decided` with `data {approval_id, subject, amount, decision, by}`, and

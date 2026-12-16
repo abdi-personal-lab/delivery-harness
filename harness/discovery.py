@@ -14,7 +14,7 @@ from .mcpc import McpClient, ToolError
 ROOT = Path(__file__).resolve().parent.parent
 CONV = ROOT / "conversations"
 MAX_QUESTIONS = 60
-ROUND1, ROUND2 = 28, 14
+ROUND1, ROUND2, ROUND3 = 26, 14, 14
 
 PLAN_SYSTEM = """You plan discovery interviews for a software team that will build an app for a client.
 People answer only what a question names; a vague question gets a vague answer. Ask each person about
@@ -23,13 +23,28 @@ at a limit, one day past a window, duplicates, partial returns, gifts, kits, fin
 injuries, legal threats, disputes, repeat customers), who approves what and where, reply style,
 scheduled jobs and reports, what systems fail and how, and what must go to a person.
 Check every policy page against the people: pages can be out of date, so ask the owner to confirm
-each number on them. Each question is at most 400 characters and asks one thing.
+each number on them. Each question is short (at most 160 characters), asks one thing, and names its topic in
+plain words ("gift", "missing parts", "rejected approval"): a question that names two topics gets an
+answer to only one of them.
 Return JSON: {"questions": [{"persona_id": "...", "question": "...", "why": "..."}]}"""
+
+CONFIRM_EXTRA = """
+
+This is the confirmation round. List every rule on the policy pages and every need in the request
+that NO person has confirmed in an answer above (an answer that repeats a different rule does not
+confirm it). For each, ask its most likely owner one short question naming that single topic. Then, if
+questions are left, ask what happens on the paths nobody covered (for example a rejected approval, an
+out-of-stock exchange, a customer who declines an offer)."""
 
 MOLD_SYSTEM = """You write the mold: the versioned description an app is built from. Use only what the
 request, the brief, the policy pages and the people's answers say. When a person contradicts a policy
 page, the person who owns that topic wins; record the conflict. Where nobody said, choose a safe
-default, mark it "default": true and give the reason. Amounts: keep the unit the services use (say so).
+default, mark it "default": true and give the reason. Do not invent steps: the app asks a customer only
+for what a person or a page says to ask for; when a fact is not mentioned, the default is to take the
+customer's statement as given and apply the rule it fits. Amounts: keep the unit the services use (say so).
+Delivery kinds are fixed by the platform, never invented: "ticket.created" (every customer message, whatever it is
+about), "schedule.<job>" (a job is due), and the webhooks "approval.decided" and "refund.settled". Use a different kind only if
+the brief names it.
 Return JSON with these keys:
 {"product": str, "client": str, "version": "1.0.0", "purpose": str, "success": str,
  "rules": [{"id": "R1", "title": str, "rule": str (precise, testable, with numbers and edges),
@@ -143,6 +158,43 @@ class Discovery:
                           order_id=self.order_id, run_id=self.run_id, max_tokens=12000)
         self._log({"kind": "mold", "version": mold.get("version"), "rules": len(mold.get("rules", []))})
         return mold
+
+
+PATCH_SYSTEM = """You update a mold (an app's rules) for a change order. Return only what changes, as JSON:
+{"rules": [full rule objects that change or are new, same shape as the current ones, keeping their ids],
+ "approvals": the full new approvals object or null if unchanged,
+ "decision": {"decision": str, "reason": str},
+ "questions": [{"persona_id": str, "question": str, "why": str}]}
+State new numbers exactly and in the services' units. Say from which virtual time the rule applies. Check every
+current rule and default that mentions a number or condition the change touches. Ask a question (at most 3) only when the
+change cannot be applied without the answer; normally leave the list empty."""
+
+
+async def patch_mold(disc: "Discovery", current: dict, change_text: str, virtual_now: str) -> dict:
+    """The next mold version from a change order: a small patch, so a change starts building within seconds."""
+    async def ask_model(extra=""):
+        return await chat([{"role": "system", "content": PATCH_SYSTEM}, {"role": "user", "content":
+                           f"Current mold:\n{json.dumps(current)[:40000]}\n\nChange order at virtual time {virtual_now}:\n{change_text}{extra}"}],
+                          model=MODELS["planner"], product_id=disc.product_id, stage="discovery:mold-patch",
+                          order_id=disc.order_id, run_id=disc.run_id, max_tokens=6000)
+    patch = await ask_model()
+    questions = (patch.get("questions") or [])[:3]
+    if questions:
+        await asyncio.gather(*(disc.ask(q.get("persona_id", ""), q.get("question", ""), q.get("why", ""), 4) for q in questions))
+        patch = await ask_model("\n\nAnswers:\n" + "\n".join(f"- {q['persona_id']}: {q['question']} -> {q['answer']}" for q in disc.qa))
+    mold = json.loads(json.dumps(current))
+    by_id = {r.get("id"): i for i, r in enumerate(mold.get("rules", []))}
+    for r in patch.get("rules") or []:
+        if r.get("id") in by_id:
+            mold["rules"][by_id[r["id"]]] = r
+        else:
+            mold.setdefault("rules", []).append(r)
+    if patch.get("approvals"):
+        mold["approvals"] = patch["approvals"]
+    if patch.get("decision"):
+        mold.setdefault("decisions", []).append(patch["decision"])
+    disc._log({"kind": "mold-patch", "rules": [r.get("id") for r in patch.get("rules") or []], "questions": len(questions)})
+    return mold
 
 
 def render_mold_md(m: dict) -> str:
