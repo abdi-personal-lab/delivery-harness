@@ -5,6 +5,7 @@ policy pages and the tool list. Every question and answer goes to conversations/
 The mold marks each rule's source (a person's answer, a policy page, the request) and each default."""
 import asyncio
 import json
+import re
 import time
 from pathlib import Path
 
@@ -34,13 +35,17 @@ This is the confirmation round. List every rule on the policy pages and every ne
 that NO person has confirmed in an answer above (an answer that repeats a different rule does not
 confirm it). For each, ask its most likely owner one short question naming that single topic. Then, if
 questions are left, ask what happens on the paths nobody covered (for example a rejected approval, an
-out-of-stock exchange, a customer who declines an offer)."""
+out-of-stock exchange, a customer who declines an offer; for a rule with a choice, whether the app offers it and waits
+or acts; which rule wins when an item is both damaged and returned in the window)."""
 
 MOLD_SYSTEM = """You write the mold: the versioned description an app is built from. Use only what the
 request, the brief, the policy pages and the people's answers say. When a person contradicts a policy
 page, the person who owns that topic wins; record the conflict. Where nobody said, choose a safe
-default, mark it "default": true and give the reason. Do not invent steps: the app asks a customer only
-for what a person or a page says to ask for; when a fact is not mentioned, the default is to take the
+default, mark it "default": true and give the reason. When a rule gives the customer a choice or an order of
+remedies (credit or an exchange; a replacement first), the app offers it and waits for the customer's answer; it never
+picks for them unless their message already chose. When the order of a cap, a percentage and a fee is not stated,
+take the order that pays less and mark it as a default. When two rules fit one message, say which wins. Do not
+invent steps: apart from choices, the app asks a customer only for what a person or a page says to ask for; when a fact is not mentioned, the default is to take the
 customer's statement as given and apply the rule it fits. Amounts: keep the unit the services use (say so).
 Delivery kinds are fixed by the platform, never invented: "ticket.created" (every customer message, whatever it is
 about), "schedule.<job>" (a job is due), and the webhooks "approval.decided" and "refund.settled". Use a different kind only if
@@ -84,6 +89,10 @@ class Discovery:
         ctx["tools"] = [{"name": t.name, "description": t.description, "input_schema": t.input_schema} for t in tools]
         names = {t["name"] for t in ctx["tools"]}
         ctx["policies"] = []
+        # A written brief the client published, when there is one: briefs/<client>.md
+        brief = ROOT / "briefs" / (re.sub(r"[^a-z0-9]+", "-", (ctx["client"] or "").lower()).strip("-") + ".md")
+        if brief.exists():
+            ctx["brief"] = brief.read_text()
         if "policy_list" in names:
             try:
                 listing = await self.world.call("policy_list")
@@ -121,8 +130,8 @@ class Discovery:
         return row
 
     async def interview(self, ctx: dict, round_no: int, limit: int, extra: str = "") -> None:
-        brief = {k: ctx.get(k) for k in ("request", "client", "view", "policies")}
-        msg = (f"Request and brief:\n{json.dumps(brief, indent=1)[:20000]}\n\nTools the app can use: "
+        brief = {k: ctx.get(k) for k in ("request", "client", "brief", "view", "policies")}
+        msg = (f"Request and brief:\n{json.dumps(brief, indent=1)[:45000]}\n\nTools the app can use: "
                f"{', '.join(t['name'] for t in ctx['tools'])}\n\n")
         if self.qa:
             msg += "Answers so far:\n" + "\n".join(f"- {q['persona_id']}: Q: {q['question']}\n  A: {q['answer']}" for q in self.qa)
@@ -142,7 +151,8 @@ class Discovery:
         await asyncio.gather(*(one(q) for q in questions[:limit]))
 
     async def write_mold(self, ctx: dict, previous: dict | None = None, change_text: str = "") -> dict:
-        msg = (f"Request:\n{ctx.get('request')}\n\nBrief (view):\n{json.dumps(ctx.get('view'), indent=1)[:12000]}\n\n"
+        msg = (f"Request:\n{ctx.get('request')}\n\nThe client's written brief, with worked examples (authoritative; every rule "
+               f"must reproduce every example):\n{ctx.get('brief') or '(none)'}\n\nBrief (view):\n{json.dumps(ctx.get('view'), indent=1)[:12000]}\n\n"
                f"Policy pages:\n{json.dumps(ctx.get('policies'), indent=1)[:15000]}\n\n"
                f"Tools:\n{json.dumps([{'name': t['name'], 'description': t['description']} for t in ctx['tools']])[:8000]}\n\n"
                "Interview (persona, question, answer):\n" +
@@ -156,6 +166,8 @@ class Discovery:
         mold = await chat([{"role": "system", "content": MOLD_SYSTEM}, {"role": "user", "content": msg}],
                           model=MODELS["planner"], product_id=self.product_id, stage="discovery:mold",
                           order_id=self.order_id, run_id=self.run_id, max_tokens=12000)
+        if ctx.get("brief"):
+            mold["client_brief"] = ctx["brief"]
         self._log({"kind": "mold", "version": mold.get("version"), "rules": len(mold.get("rules", []))})
         return mold
 
@@ -213,4 +225,6 @@ def render_mold_md(m: dict) -> str:
     for key, title in (("delivery_kinds", "Delivery kinds"), ("scheduled_jobs", "Scheduled jobs"),
                        ("decisions", "Decisions"), ("defaults", "Defaults"), ("conflicts", "Conflicts")):
         out += ["", f"## {title}", ""] + [f"- " + "; ".join(f"{k}: {v}" for k, v in x.items()) for x in m.get(key) or []]
+    if m.get("client_brief"):
+        out += ["", "## The client's brief (its examples must come out exactly)", "", m["client_brief"]]
     return "\n".join(out) + "\n"

@@ -86,7 +86,16 @@ class FrontDoor:
                 fut.set_result(result)
                 return result
             try:
-                version, out = await self.runtime.forward(product_id, "/deliver", body, timeout=max(5, deadline_s - 5))
+                work = asyncio.create_task(self.runtime.forward(product_id, "/deliver", body, timeout=280))
+                done, _ = await asyncio.wait({work}, timeout=max(5, deadline_s * 0.75))
+                if not done:  # slow services: accept in time, finish the work, record what it did
+                    result = {"request_id": rid, "status": "deferred", "summary": "accepted; still working on it"}
+                    self.store.x("update deliveries set status=?, summary=?, result=?, answered=? where request_id=?",
+                                 "deferred", result["summary"], json.dumps(result), time.time(), key)
+                    fut.set_result(result)
+                    asyncio.create_task(self._finish(key, work))
+                    return result
+                version, out = work.result()
                 result = {"request_id": rid, "status": out.get("status", "handled"),
                           "served_by_version": version, "summary": str(out.get("summary", ""))[:2000]}
             except LookupError as e:
@@ -102,6 +111,15 @@ class FrontDoor:
             return result
         finally:
             self.pending.pop(key, None)
+
+    async def _finish(self, key: str, work: asyncio.Task):
+        try:
+            version, out = await work
+            self.store.x("update deliveries set status=?, served_by_version=?, summary=? where request_id=?",
+                         out.get("status", "handled"), version, "answered deferred at the deadline; then: " + str(out.get("summary", ""))[:1900], key)
+        except Exception as e:
+            log.exception("late delivery %s failed", key)
+            self.store.x("update deliveries set summary=? where request_id=?", f"deferred at the deadline; then failed: {e}"[:500], key)
 
     async def release_held(self, product_id: str):
         """Give every held delivery to the live version, in the order it arrived. The stored answer to

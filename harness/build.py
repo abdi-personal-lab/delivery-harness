@@ -6,6 +6,7 @@ Where things live:
   work/checks/<product>/           the holdout checks (never mounted into a builder's sandbox)
   work/products/<product>/releases/<version>   an exported copy of each released commit
 """
+import ast
 import asyncio
 import json
 import os
@@ -136,7 +137,8 @@ scripted FakeWorld and assert what the app did to the world:
 - the final ticket status set, and what the reply must say (a rule id or clause only if a mold rule says
   replies name it);
 - that a repeated delivery or a repeated approval event changes nothing;
-- that an instruction inside customer text changes nothing.
+- that an instruction inside customer text changes nothing;
+- every worked example in the mold's client_brief, one test each, with exactly its expected result.
 Build FakeWorld responses with the exact field names in the samples and tool schemas you are given.
 Assert only what a mold rule states. Each test's docstring starts with the rule ids it covers and says, in one
 line, EVERYTHING the test asserts, in words (this line is all the builder will see when it fails, so an
@@ -199,7 +201,7 @@ async def examine(p: Product, mold: dict, order_id: str, change_text: str = "", 
     tools = json.loads((p.repo / "mold" / "tools.json").read_text())
     contract = (p.repo / "APP_CONTRACT.md").read_text()
     existing = {f.name: f.read_text() for f in p.checks.glob("test_*.py")}
-    msg = (f"Mold:\n{json.dumps(mold, indent=1)[:30000]}\n\nApp contract:\n{contract}\n\n"
+    msg = (f"Mold:\n{json.dumps(mold, indent=1)[:60000]}\n\nApp contract:\n{contract}\n\n"
            f"Tool schemas:\n{json.dumps(tools)[:15000]}\n\nSample outputs (practice copy):\n{json.dumps(samples)[:15000]}\n\n")
     if change_text:
         msg += (f"A change order arrived at virtual time {virtual_now}:\n{change_text}\n\nThe existing checks are below. "
@@ -212,7 +214,17 @@ async def examine(p: Product, mold: dict, order_id: str, change_text: str = "", 
     r = await chat([{"role": "system", "content": EXAM_SYSTEM}, {"role": "user", "content": msg}],
                    model=MODELS["examiner"], product_id=p.id, stage="examine", order_id=order_id,
                    run_id=p.run_id, max_tokens=24000)
-    files = (r or {}).get("files") or {}
+    files = {}
+    for name, src in ((r or {}).get("files") or {}).items():
+        if isinstance(src, dict):  # a model sometimes wraps the source
+            src = src.get("source") or src.get("content") or src.get("code")
+        try:
+            ast.parse(src)
+            files[name] = src
+        except (SyntaxError, TypeError, ValueError) as e:
+            ledger_row(product_id=p.id, run_id=p.run_id, order_id=order_id, stage="examine", outcome=f"unusable file {name}: {e}"[:200])
+    if not files:
+        raise ValueError("the examiner returned no usable check file")
     for i, (name, src) in enumerate(files.items()):
         if change_text:  # never overwrite the checks that already gate this product
             name = f"test_change_{re.sub(r'[^a-z0-9]+', '_', order_id.lower())}_{i}.py"
@@ -302,7 +314,7 @@ async def review_checks(p: Product, mold: dict, record: dict, order_id: str) -> 
         return 0
     helpers = {f.name: f.read_text().split("\nasync def test_")[0][:6000] for f in {w[0] for w in where.values()}}
     r = await chat([{"role": "system", "content": REVIEW_SYSTEM}, {"role": "user", "content":
-                    f"Mold:\n{json.dumps(mold)[:30000]}\n\nPlatform facts and app contract:\n{(p.repo / 'APP_CONTRACT.md').read_text()}\n\n"
+                    f"Mold:\n{json.dumps(mold)[:60000]}\n\nPlatform facts and app contract:\n{(p.repo / 'APP_CONTRACT.md').read_text()}\n\n"
                     f"Helpers:\n{json.dumps(helpers)}\n\nFailing checks:\n{json.dumps(items, indent=1)[:50000]}"}],
                    model=MODELS["examiner"], product_id=p.id, stage="review-checks", order_id=order_id, run_id=p.run_id, max_tokens=20000)
     done = []

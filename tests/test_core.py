@@ -80,6 +80,22 @@ async def test_tickets_during_a_change_wait_for_the_new_version(tmp_path):
     assert row["served_by_version"] == "1.1.0" and row["status"] == "handled"
 
 
+async def test_a_slow_app_is_accepted_in_time_and_still_finishes_once(tmp_path):
+    door, rt, _ = make(tmp_path)
+
+    async def slow(pid, path, body, timeout):
+        rt.calls.append(body["request_id"])
+        await asyncio.sleep(5.3)
+        return "1.0.0", {"status": "handled", "summary": "refunded"}
+    rt.forward = slow
+    out = await door.deliver(ticket("TK-9", "r"), 1)
+    assert out["status"] == "deferred"
+    assert await door.deliver(ticket("TK-9", "r"), 1) == out
+    await asyncio.sleep(0.6)
+    row = door.store.one("select * from deliveries")
+    assert rt.calls == ["TK-9"] and row["status"] == "handled" and "refunded" in row["summary"]
+
+
 def env(status, resp):
     return {"ok": True, "data": {"status": status, "response": resp}, "error": None}
 

@@ -69,6 +69,7 @@ async def run_pi(work: Path, prompt: str, model: str, effort: str = "medium",
     if ROUTER_PLUGIN.exists():
         shutil.copytree(ROUTER_PLUGIN, home / ".pi" / "agent" / "extensions" / "routed-harness",
                         ignore=shutil.ignore_patterns("node_modules", "tests"))
+    shutil.copytree(ROOT / "harness" / "pi-ext" / "cap-output", home / ".pi" / "agent" / "extensions" / "cap-output")
     env = ["--setenv", "OPENROUTER_API_KEY", os.environ["OPENROUTER_API_KEY"],
            "--setenv", "ROUTED_CHILD", "1", "--setenv", "ROUTED_PIN_HOST", pin_host]
     for k, v in (extra_env or {}).items():

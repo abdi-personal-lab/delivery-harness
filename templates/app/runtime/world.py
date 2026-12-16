@@ -25,7 +25,7 @@ class WorldError(Exception):
 
 class World:
     def __init__(self, url: str | None = None, token: str | None = None):
-        self.mcp = MiniMcp(url or os.environ["WORLD_MCP_URL"], token or os.environ["APP_TOKEN"], timeout=30)
+        self.mcp = MiniMcp(url or os.environ["WORLD_MCP_URL"], token or os.environ["APP_TOKEN"], timeout=60)
         self.calls: list[dict] = []
 
     async def list_tools(self):

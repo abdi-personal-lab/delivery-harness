@@ -148,6 +148,17 @@ class Pipeline:
                 out[f"{c['tool']}__{len(out)}"] = {"args": c.get("args"), "error": e.message[:500]}
         return out
 
+    async def _examine(self, p: Product, mold: dict, order_id: str, change_text: str, virtual_now: str):
+        """Two tries. A change can still go out on the product's existing checks; a first version cannot."""
+        for attempt in (1, 2):
+            try:
+                return await examine(p, mold, order_id, change_text=change_text, virtual_now=virtual_now)
+            except Exception as e:
+                log.exception("examiner attempt %d failed", attempt)
+                ledger_row(product_id=p.id, run_id=p.run_id, order_id=order_id, stage="examine", outcome=f"attempt {attempt} failed: {e}"[:200])
+                if attempt == 2 and not change_text:
+                    raise
+
     async def _build_and_gate(self, p: Product, o: dict, mold: dict, issues: list, world: McpClient,
                               version: str, change_text: str = "", fresh: bool = True) -> tuple[str, dict]:
         """Implement and examine in parallel, then gate; on failure, feed back what must hold and try
@@ -167,7 +178,7 @@ class Pipeline:
             self._status(order_id, "building", "implement+examine", f"builder {plan[0]}")
             impl, _cov = await asyncio.gather(
                 implement(p, issues, order_id, plan[0], proxy_url, change_text=change_text, fresh=fresh),
-                examine(p, mold, order_id, change_text=change_text, virtual_now=o.get("virtual_now", "")))
+                self._examine(p, mold, order_id, change_text, o.get("virtual_now", "")))
             record, sha = {}, ""
             for attempt in range(len(plan)):
                 sha = p.commit(f"Build state after attempt {attempt + 1} (run {p.run_id}, order {order_id})")
@@ -298,7 +309,14 @@ class Pipeline:
         pid = self.resolve_product(o["product_id"], o["run_id"])
         try:
             # New work is held while the change is built; after 8 minutes it goes to whatever version is live.
-            await asyncio.wait_for(self._change(o), 480)
+            async with asyncio.timeout(480):
+                try:
+                    await self._change(o)
+                except TimeoutError:
+                    raise
+                except Exception:
+                    log.exception("change %s: first try failed; trying once more", o["order_id"])
+                    await self._change(o)
         finally:
             self.holding.discard(pid)
             if self.on_release:
