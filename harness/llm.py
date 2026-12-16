@@ -31,6 +31,8 @@ def _parse_json(text: str):
 
 async def chat(messages, *, model: str, product_id: str = "", stage: str = "", order_id: str = "",
                json_mode: bool = True, max_tokens: int = 4000, effort: str | None = None, run_id: str = ""):
+    if os.environ.get("NO_LLM") == "1":
+        raise RuntimeError("NO_LLM is set: no model calls")
     body = {"model": model, "messages": messages, "max_tokens": max_tokens, "usage": {"include": True}}
     if json_mode:
         body["response_format"] = {"type": "json_object"}

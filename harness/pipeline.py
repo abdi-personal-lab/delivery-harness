@@ -9,7 +9,7 @@ import shutil
 import time
 from pathlib import Path
 
-from .build import CHECKS, LESSONS, Product, examine, failure_feedback, gate, implement, plan_issues, review_checks
+from .build import CHECKS, LESSONS, Product, examine, failure_feedback, gate, implement, git, plan_issues, review_checks
 from .discovery import CONFIRM_EXTRA, CONV, ROUND1, ROUND2, ROUND3, Discovery, patch_mold
 from .ledger import ledger_row
 from .llm import MODELS, chat
@@ -21,6 +21,7 @@ from .worldproxy import WorldProxy
 log = logging.getLogger("pipeline")
 RELEASES = ROOT / "releases.jsonl"
 SHAPES = ROOT / "harness" / "shapes.json"   # recorded tool answers with their values replaced
+NO_LLM = os.environ.get("NO_LLM") == "1"     # spend nothing: release what an identical earlier order already built
 KILL = ROOT / "state" / "KILL"              # create this file to stop all building
 ORDER_BUDGET_USD = float(os.environ.get("ORDER_BUDGET_USD", "2.5"))
 MIN_START_USD = float(os.environ.get("MIN_START_USD", "3.0"))   # a first build and one change order, with a reserve
@@ -121,7 +122,7 @@ class Pipeline:
     def _app_env(self, o) -> dict:
         w = json.loads(o["world"] or "{}")
         env = {"WORLD_MCP_URL": w.get("mcp_url", ""), "APP_TOKEN": w.get("app_token", ""),
-               "OPENROUTER_API_KEY": os.environ["OPENROUTER_API_KEY"], "MODEL_NAME": MODELS["app"]}
+               "OPENROUTER_API_KEY": "none" if NO_LLM else os.environ["OPENROUTER_API_KEY"], "MODEL_NAME": MODELS["app"]}
         gw = json.loads(o["model_gateway"] or "null")
         if isinstance(gw, dict):
             base = gw.get("openai_base_url") or gw.get("OPENAI_BASE_URL") or (gw.get("addresses") or {}).get("openai")
@@ -164,6 +165,15 @@ class Pipeline:
         missing, new = numbers(before) - numbers(disc.qa), numbers(disc.qa) - numbers(before)
         ledger_row(product_id=p.id, run_id=run_id, order_id=order_id, stage="repeat-order", commit=row["commit"],
                    outcome=f"{len(disc.qa)} questions asked again; numbers gone {sorted(missing)[:8]}, new {sorted(new)[:8]}")
+        if NO_LLM:
+            if missing or new:
+                raise RuntimeError("the client's answers changed and NO_LLM is set: this order needs a real build")
+            p.init_from(old["repo"], row["commit"])
+            git(p.repo, "reset", "-q", "--hard", row["commit"])
+            mold = old["cp"]["mold"]
+            self.store.put_product(p.id, data={"client": o["client_name"], "mold": mold, "repeats": row["product_id"]})
+            done, total = (int(n) for n in row["gate"].split("/"))
+            return row["commit"], {"pass": row["gate_pass"], "passed": done, "total": total, "failed": [""] * (total - done)}, mold
         if missing or new:
             self.answered[order_id] = disc.qa  # the question cap is spent: the new build uses these answers
             return None
@@ -181,6 +191,17 @@ class Pipeline:
         issue = {"title": "Correct what the last shift got wrong", "body": LESSONS, "rules": []}
         sha, record = await self._build_and_gate(p, o, mold, [(n, issue)], world, "1.0.0", change_text=note, fresh=False)
         return sha, record, mold
+
+    def _built_change(self, p: Product, o: dict, earlier: str) -> str:
+        """The commit an earlier run built for a change order with the same text."""
+        same = [r["order_id"] for r in self.store.q("select order_id, request_text from orders where product_id=? and kind='change'", earlier)
+                if (r["request_text"] or "").strip() == o["request_text"].strip()]
+        for old_id in same:
+            sha = git(ROOT / "work" / "products" / earlier / "repo", "log", "-1", "--format=%H", "--fixed-strings", f"--grep=order {old_id}, stage implement")
+            if sha:
+                git(p.repo, "fetch", "-q", str(ROOT / "work" / "products" / earlier / "repo"), sha, check=False)
+                return sha
+        raise RuntimeError("no earlier build of this change order, and NO_LLM is set")
 
     async def _samples(self, world: McpClient, ctx: dict, p: Product, order_id: str) -> dict:
         reads = [t for t in ctx["tools"] if re.search(r"(get|find|search|list|read|returns)", t["name"])
@@ -310,6 +331,8 @@ class Pipeline:
             if done:
                 await self._release_first(p, o, world, done[0], done[1])
                 return
+        if NO_LLM:
+            raise RuntimeError("no identical earlier order to repeat, and NO_LLM is set")
         if "mold" not in cp:  # discovery runs once per order; a restart resumes after it
             self._status(order_id, "discovering", "context")
             disc = Discovery(world, o, pid, run_id)
@@ -413,6 +436,15 @@ class Pipeline:
             current = prod["data"].get("mold") or {}
             major, minor, _ = (current.get("version") or "1.0.0").split(".")
             version = f"{major}.{int(minor) + 1}.0"
+            if NO_LLM:
+                sha = self._built_change(p, o, prod["data"].get("repeats", ""))
+                await self._deploy(p, o, version, sha)
+                r = await world.call("report_change_live", {"order_id": raw(order_id), "version": version, "commit_sha": sha})
+                ledger_row(product_id=pid, run_id=run_id, order_id=order_id, stage="repeat-change", commit=sha, outcome="released the version built for the same change order earlier")
+                self._release_row(p, o, version, sha, {}, "change")
+                self.store.set_order(order_id, release=version)
+                self._status(order_id, "live", "change live", json.dumps(r)[:300])
+                return
             self._status(order_id, "discovering", "change questions")
             disc = Discovery(world, o, pid, run_id)
             mold = await patch_mold(disc, current, o["request_text"], o["virtual_now"])
