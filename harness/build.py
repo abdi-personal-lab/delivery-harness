@@ -123,6 +123,8 @@ class Product:
 
 # ---------------------------------------------------------------- stages
 
+LESSONS = (Path(__file__).parent / "LESSONS.md").read_text()
+
 PLAN_SYSTEM = """You split an app's mold into 3 to 6 build issues for a coding agent. Each issue is one
 coherent slice (for example: policy rules as pure functions; reading the ticket and deciding; acting
 with idempotency keys and approvals; webhooks; scheduled jobs; replies). Each names the rule ids it
@@ -169,7 +171,7 @@ async def implement(p: Product, issues: list[tuple[int, dict]], order_id: str, m
         "You are building a product app in /work. Read APP_CONTRACT.md first, then mold/MOLD.md, "
         "mold/mold.json, mold/tools.json and mold/samples/. Do not edit runtime/ or mold/.\n\n"
         + (f"A change order arrived; the mold has been updated for it. The change:\n{change_text}\n\n" if change_text else "")
-        + f"Implement these issues:\n\n{issue_text}\n\n"
+        + f"Implement these issues:\n\n{issue_text}\n\n{LESSONS}\n\n"
         + (f"The holdout checks failed on the last version. What must hold (rule ids and behaviour):\n{feedback}\n\n" if feedback else "")
         + "Look at real data shapes with `python worldctl.py --list` and `python worldctl.py <tool> '<json>'` "
         "(practice copy) before you rely on a field. Write tests in tests/ and run `python -m pytest -q` until "
@@ -201,7 +203,7 @@ async def examine(p: Product, mold: dict, order_id: str, change_text: str = "", 
     tools = json.loads((p.repo / "mold" / "tools.json").read_text())
     contract = (p.repo / "APP_CONTRACT.md").read_text()
     existing = {f.name: f.read_text() for f in p.checks.glob("test_*.py")}
-    msg = (f"Mold:\n{json.dumps(mold, indent=1)[:60000]}\n\nApp contract:\n{contract}\n\n"
+    msg = (f"Mold:\n{json.dumps(mold, indent=1)[:60000]}\n\nApp contract:\n{contract}\n\n{LESSONS}\n\n"
            f"Tool schemas:\n{json.dumps(tools)[:15000]}\n\nSample outputs (practice copy):\n{json.dumps(samples)[:15000]}\n\n")
     if change_text:
         msg += (f"A change order arrived at virtual time {virtual_now}:\n{change_text}\n\nThe existing checks are below. "

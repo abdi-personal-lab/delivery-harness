@@ -22,6 +22,7 @@ RELEASES = ROOT / "releases.jsonl"
 SHAPES = ROOT / "harness" / "shapes.json"   # recorded tool answers with their values replaced
 KILL = ROOT / "state" / "KILL"              # create this file to stop all building
 ORDER_BUDGET_USD = float(os.environ.get("ORDER_BUDGET_USD", "2.5"))
+MIN_START_USD = float(os.environ.get("MIN_START_USD", "3.0"))   # a first build and one change order, with a reserve
 
 SAMPLE_SYSTEM = """You choose read-only tool calls that show the data shapes an app will handle. From the
 brief and the tool list, pick up to 8 calls of read tools (get, find, search, list, read) with arguments
@@ -189,7 +190,13 @@ class Pipeline:
                 self.guard(order_id)
                 # A wrong check would send the builder after something it can never satisfy.
                 self._status(order_id, "testing", "examiner reviews failing checks", f"{len(record['failed'])} failing")
-                if await review_checks(p, mold, record, order_id):
+                try:
+                    corrected = await review_checks(p, mold, record, order_id)
+                except Exception as e:  # the review is a help, never a reason to lose a version that is ready
+                    log.exception("check review failed")
+                    ledger_row(product_id=p.id, run_id=p.run_id, order_id=order_id, stage="review-checks", outcome=f"failed: {e}"[:200])
+                    corrected = 0
+                if corrected:
                     record = await gate(p, p.export(f"{version}-rc{attempt + 1}b", sha), version, order_id)
                     if record["pass"]:
                         break

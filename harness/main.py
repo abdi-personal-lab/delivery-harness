@@ -12,7 +12,8 @@ from dotenv_min import load  # noqa: E402
 
 load(str(ROOT / ".env"))
 from .frontdoor import FrontDoor  # noqa: E402
-from .pipeline import Pipeline  # noqa: E402
+from .llm import balance  # noqa: E402
+from .pipeline import MIN_START_USD, Pipeline  # noqa: E402
 from .runtime import Runtime  # noqa: E402
 from .store import Store  # noqa: E402
 
@@ -35,6 +36,10 @@ async def main():
         loop.add_signal_handler(sig, stop.set)
     task = asyncio.create_task(door.run())
     pipeline.resume()
+    left = await balance()
+    logging.info("OpenRouter balance: %s", "unknown" if left is None else f"${left:.2f}")
+    if left is not None and left < MIN_START_USD:
+        logging.warning("balance is below $%.2f: do not start a run", MIN_START_USD)
     logging.info("harness up; polling the relay")
     await stop.wait()
     door.stopping = True

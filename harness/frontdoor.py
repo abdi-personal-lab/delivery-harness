@@ -87,7 +87,7 @@ class FrontDoor:
                 return result
             try:
                 work = asyncio.create_task(self.runtime.forward(product_id, "/deliver", body, timeout=280))
-                done, _ = await asyncio.wait({work}, timeout=max(5, deadline_s * 0.75))
+                done, _ = await asyncio.wait({work}, timeout=max(5, min(deadline_s, 60) * 0.7))  # graded against 60 s
                 if not done:  # slow services: accept in time, finish the work, record what it did
                     result = {"request_id": rid, "status": "deferred", "summary": "accepted; still working on it"}
                     self.store.x("update deliveries set status=?, summary=?, result=?, answered=? where request_id=?",

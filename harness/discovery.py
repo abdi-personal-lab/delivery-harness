@@ -41,9 +41,10 @@ or acts; which rule wins when an item is both damaged and returned in the window
 MOLD_SYSTEM = """You write the mold: the versioned description an app is built from. Use only what the
 request, the brief, the policy pages and the people's answers say. When a person contradicts a policy
 page, the person who owns that topic wins; record the conflict. Where nobody said, choose a safe
-default, mark it "default": true and give the reason. When a rule gives the customer a choice or an order of
-remedies (credit or an exchange; a replacement first), the app offers it and waits for the customer's answer; it never
-picks for them unless their message already chose. When the order of a cap, a percentage and a fee is not stated,
+default, mark it "default": true and give the reason. When a rule lets the customer pick (credit or an
+exchange), the app offers it and waits; it never picks for them unless their message already chose. An order of remedies
+(a replacement first) is not a choice: the app does the first remedy at once and goes on only when it is impossible or
+declined. A worked example in the client's brief always wins over this paragraph. When the order of a cap, a percentage and a fee is not stated,
 take the order that pays less and mark it as a default. When two rules fit one message, say which wins. Do not
 invent steps: apart from choices, the app asks a customer only for what a person or a page says to ask for; when a fact is not mentioned, the default is to take the
 customer's statement as given and apply the rule it fits. Amounts: keep the unit the services use (say so).

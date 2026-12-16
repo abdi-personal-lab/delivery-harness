@@ -62,3 +62,13 @@ async def chat(messages, *, model: str, product_id: str = "", stage: str = "", o
                          model=model, product_id=product_id, stage=stage + ":repair", order_id=order_id,
                          max_tokens=max_tokens, run_id=run_id)
         return fix
+
+
+async def balance() -> float | None:
+    """What is left on the OpenRouter key, or None when it cannot be read or has no limit."""
+    try:
+        async with httpx.AsyncClient(timeout=10) as http:
+            r = await http.get("https://openrouter.ai/api/v1/key", headers={"Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}"})
+            return r.json()["data"]["limit_remaining"]
+    except Exception:
+        return None

@@ -52,7 +52,7 @@ Split the code so the rules are plain functions you can test without the network
 
 7. Never hide a bug as a decision. Handing a ticket to a person is a decision the mold's rules make.
    An unexpected exception is not: log it with `ctx.log.exception` and let it propagate.
-8. Where a rule offers the customer a choice, offer it, set `waiting_on_customer` and stop; act on their answer.
+8. Where a rule lets the customer pick (credit or an exchange), offer it, set `waiting_on_customer` and stop; act on their answer.
    Every worked example in the mold's client brief is a test case: make each come out exactly.
 9. Ask the customer only for what a rule says to ask for. Otherwise take the customer's statement as given.
 
