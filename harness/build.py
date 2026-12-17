@@ -310,6 +310,27 @@ async def review_checks(p: Product, mold: dict, record: dict, order_id: str) -> 
     """A failing check can be the one that is wrong. The examiner re-reads its failing checks against the mold;
     corrections are committed to the checks repository with the reason. Returns how many it corrected."""
     import ast
+    repaired = 0
+    for name in [n for n in record["failed"] if n.startswith("::")]:  # a whole file that pytest could not load
+        f = p.checks / f"{name[2:].split('.')[-1]}.py"
+        if not f.exists():
+            continue
+        r = await chat([{"role": "system", "content": "Your pytest file cannot be loaded, so none of its checks run. Fix only what stops it "
+                         "loading; keep every check and what it asserts. Return JSON {\"source\": \"the whole corrected file\"}."},
+                        {"role": "user", "content": f"Error:\n{record['messages'].get(name, '')[:3000]}\n\nFile:\n{f.read_text()}"}],
+                       model=MODELS["examiner"], effort="low", product_id=p.id, stage="repair-checks", order_id=order_id, run_id=p.run_id, max_tokens=24000)
+        new = (r or {}).get("source") or ""
+        try:
+            ast.parse(new)
+        except (SyntaxError, TypeError, ValueError):
+            continue
+        if new.count("def test_") >= f.read_text().count("def test_"):  # a repair may not lose a check
+            f.write_text(new)
+            repaired += 1
+    if repaired:
+        git(p.checks, "add", "-A")
+        git(p.checks, "commit", "-q", "-m", f"Examiner repaired {repaired} check file(s) that could not load (order {order_id})", check=False)
+        return repaired
     items, where = [], {}
     for f in p.checks.glob("test_*.py"):
         src = f.read_text()
