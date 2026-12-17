@@ -220,7 +220,7 @@ async def examine(p: Product, mold: dict, order_id: str, change_text: str = "", 
     else:
         msg += "Write 25 to 35 tests covering every rule in the mold. Customers write short, natural messages that often leave things out (\"arrived bent\", \"it was a present\"): word the tickets that way, in several different phrasings. Include a transient 503 on a help desk call (FakeWorld fail={tool: n}) and a rejected approval."
     r = await chat([{"role": "system", "content": EXAM_SYSTEM}, {"role": "user", "content": msg}],
-                   model=MODELS["examiner"], product_id=p.id, stage="examine", order_id=order_id,
+                   model=MODELS["examiner"], effort="low" if change_text else "medium", product_id=p.id, stage="examine", order_id=order_id,
                    run_id=p.run_id, max_tokens=24000)
     files = {}
     for name, src in ((r or {}).get("files") or {}).items():
@@ -273,7 +273,7 @@ async def gate(p: Product, version_dir: Path, version: str, order_id: str, repea
             *[x for k, v in (claude_code.GATEWAY.env() if claude_code.GATEWAY else {"OPENROUTER_API_KEY": os.environ["OPENROUTER_API_KEY"]}).items()
               for x in ("--setenv", k, v)],
             "--setenv", "PYTHONPATH", "/work", "--chdir", "/work/holdout",
-            f"{VENV}/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--junitxml=/work/junit.xml",
+            f"{VENV}/bin/python", "-m", "pytest", "-q", "-n", "12", "-p", "no:cacheprovider", "--junitxml=/work/junit.xml",
             "--rootdir=/work/holdout", *skip, *sel]
         proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
         out, _ = await asyncio.wait_for(proc.communicate(), 900)
@@ -325,7 +325,7 @@ async def review_checks(p: Product, mold: dict, record: dict, order_id: str) -> 
     r = await chat([{"role": "system", "content": REVIEW_SYSTEM}, {"role": "user", "content":
                     f"Mold:\n{json.dumps(mold)[:60000]}\n\nPlatform facts and app contract:\n{(p.repo / 'APP_CONTRACT.md').read_text()}\n\n"
                     f"Helpers:\n{json.dumps(helpers)}\n\nFailing checks:\n{json.dumps(items, indent=1)[:50000]}"}],
-                   model=MODELS["examiner"], product_id=p.id, stage="review-checks", order_id=order_id, run_id=p.run_id, max_tokens=20000)
+                   model=MODELS["examiner"], effort="low", product_id=p.id, stage="review-checks", order_id=order_id, run_id=p.run_id, max_tokens=20000)
     done = []
     for v in r.get("reviews") or []:
         name, new = v.get("test"), (v.get("source") or "").strip()
@@ -358,10 +358,11 @@ def _junit(path: Path, output: str) -> dict:
     root = ET.parse(path).getroot()
     for tc in root.iter("testcase"):
         res["total"] += 1
-        name = f"{tc.get('classname', '').split('.')[-1]}::{tc.get('name')}"
+        name = f"{tc.get('classname', '').split('.')[-1]}::{(tc.get('name') or '').split('[')[0]}"
         bad = tc.find("failure") is not None or tc.find("error") is not None
         if bad:
-            res["failed"].append(name)
+            if name not in res["failed"]:
+                res["failed"].append(name)
             node = tc.find("failure") if tc.find("failure") is not None else tc.find("error")
             res["messages"][name] = (node.get("message") or "") + "\n" + (node.text or "")[-900:]
         elif tc.find("skipped") is None:

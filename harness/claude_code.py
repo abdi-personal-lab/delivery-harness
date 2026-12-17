@@ -31,7 +31,7 @@ from .ledger import ledger_row
 log = logging.getLogger("claude-code")
 CLAUDE = shutil.which("claude") or str(Path.home() / ".local/bin/claude")
 PREFIX = "claude-code/"
-_slots = asyncio.Semaphore(int(os.environ.get("CLAUDE_PARALLEL", "8")))
+_slots = asyncio.Semaphore(int(os.environ.get("CLAUDE_PARALLEL", "14")))
 
 
 def _env() -> dict:
@@ -157,8 +157,17 @@ class Gateway:
         b = await request.json()
         part = lambda role: "\n\n".join(m["content"] for m in b["messages"] if m["role"] == role)  # noqa: E731
         try:
-            text = await ask(part("system") + "\n\nReturn only the JSON object, with no other text.", part("user"),
-                             model=self.model, timeout_s=60, stage="app-read", **self.labels)
+            for limit in (14, 14, 20):  # a call that hangs is cut short and asked again, inside the app's own minute
+                try:
+                    text = await ask(part("system") + "\n\nReturn only the JSON object, with no other text.", part("user"),
+                                     model=self.model, timeout_s=limit, stage="app-read", **self.labels)
+                    break
+                except asyncio.TimeoutError:
+                    log.warning("a ticket read took over %d s; asking again", limit)
+                    ledger_row(harness="claude-code", model=PREFIX + self.model, stage="app-read", seconds=limit,
+                               outcome="timed out (its tokens are not reported)", **self.labels)
+            else:
+                raise RuntimeError("no answer in time")
             return JSONResponse({"choices": [{"message": {"role": "assistant", "content": text}}]})
         except Exception as e:
             log.warning("app read failed: %s", e)

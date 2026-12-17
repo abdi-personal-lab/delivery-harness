@@ -24,6 +24,7 @@ RELEASES = ROOT / "releases.jsonl"
 SHAPES = ROOT / "harness" / "shapes.json"   # recorded tool answers with their values replaced
 NO_LLM = os.environ.get("NO_LLM") == "1"     # spend nothing: release what an identical earlier order already built
 KILL = ROOT / "state" / "KILL"              # create this file to stop all building
+CHANGE_LIMIT_S = int(os.environ.get("CHANGE_LIMIT_S", "900"))
 ORDER_BUDGET_USD = float(os.environ.get("ORDER_BUDGET_USD", "8" if BACKEND == "claude-code" else "2.5"))
 MIN_START_USD = float(os.environ.get("MIN_START_USD", "3.0"))   # a first build and one change order, with a reserve
 
@@ -409,8 +410,8 @@ class Pipeline:
     async def change(self, o: dict):
         pid = self.resolve_product(o["product_id"], o["run_id"])
         try:
-            # New work is held while the change is built; after 8 minutes it goes to whatever version is live.
-            async with asyncio.timeout(480):
+            # New work is held while the change is built; past the limit it goes to whatever version is live.
+            async with asyncio.timeout(CHANGE_LIMIT_S):
                 try:
                     await self._change(o)
                 except TimeoutError:
