@@ -20,6 +20,13 @@ MODELS = {
 }
 
 
+BACKEND = os.environ.get("BACKEND", "claude-code")   # or "openrouter"
+if BACKEND == "claude-code":
+    MODELS = {"planner": "claude-code/sonnet", "examiner": "claude-code/opus",   # the examiner is not the builder's model
+              "builder_cheap": "claude-code/sonnet", "builder_strong": "claude-code/" + os.environ.get("BUILDER_MODEL", "sonnet"),
+              "app": "claude-code/haiku"}
+
+
 def _parse_json(text: str):
     text = text.strip()
     m = re.search(r"```(?:json)?\s*(.*?)```", text, re.S)
@@ -33,6 +40,20 @@ async def chat(messages, *, model: str, product_id: str = "", stage: str = "", o
                json_mode: bool = True, max_tokens: int = 4000, effort: str | None = None, run_id: str = ""):
     if os.environ.get("NO_LLM") == "1":
         raise RuntimeError("NO_LLM is set: no model calls")
+    if model.startswith("claude-code/"):
+        from .claude_code import ask
+        part = lambda role: "\n\n".join(m["content"] for m in messages if m["role"] == role)  # noqa: E731
+        system = part("system") + ("\n\nReturn only the JSON, with no other text." if json_mode else "")
+        for attempt in (1, 2):
+            text = await ask(system, part("user"), model=model.split("/", 1)[1], effort=effort, product_id=product_id,
+                             stage=stage if attempt == 1 else stage + ":retry", order_id=order_id, run_id=run_id)
+            if not json_mode:
+                return text
+            try:
+                return _parse_json(text)
+            except ValueError:
+                if attempt == 2:
+                    raise
     body = {"model": model, "messages": messages, "max_tokens": max_tokens, "usage": {"include": True}}
     if json_mode:
         body["response_format"] = {"type": "json_object"}

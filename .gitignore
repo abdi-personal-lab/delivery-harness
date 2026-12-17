@@ -6,3 +6,5 @@ work/
 state/
 logs/
 node_modules/
+tools/bin/
+tools/pkg/

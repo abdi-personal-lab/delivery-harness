@@ -18,6 +18,7 @@ from pathlib import Path
 
 from . import github_app
 from .agents import ROOT, VENV, AgentResult, _bwrap_args, run_pi
+from . import claude_code
 from .discovery import render_mold_md
 from .ledger import ledger_row
 from .llm import MODELS, chat
@@ -177,15 +178,20 @@ async def implement(p: Product, issues: list[tuple[int, dict]], order_id: str, m
         "(practice copy) before you rely on a field. Write tests in tests/ and run `python -m pytest -q` until "
         "they pass. Finish with a short report of what you built and which rules each file covers.")
     started = time.time()
-    res = await run_pi(p.repo, prompt, model, effort=effort, timeout_s=1500,
-                       pin_host="Ambient" if "deepseek" in model else "",
-                       extra_env={"WORLD_PROXY": proxy_url})
+    on_sub = model.startswith(claude_code.PREFIX)
+    if on_sub:
+        res = await claude_code.build(p.repo, prompt, model.split("/", 1)[1], effort=effort, timeout_s=1500, world_url=proxy_url)
+    else:
+        res = await run_pi(p.repo, prompt, model, effort=effort, timeout_s=1500,
+                           pin_host="Ambient" if "deepseek" in model else "",
+                           extra_env={"WORLD_PROXY": proxy_url})
     nums = " ".join(f"#{n}" for n, _ in issues)
     sha = p.commit(f"Implement {nums} (run {p.run_id}, order {order_id}, stage implement, {model.split('/')[-1]})\n\n"
                    f"Fixes {', '.join(f'#{n}' for n, _ in issues)}\n\n{res.text[:3000]}")
-    ledger_row(product_id=p.id, run_id=p.run_id, order_id=order_id, stage="implement", harness="pi",
+    ledger_row(product_id=p.id, run_id=p.run_id, order_id=order_id, stage="implement", harness="claude-code" if on_sub else "pi", billing="subscription" if on_sub else "api",
+               api_cost_usd=round(res.usd, 6), cache_write=res.cache_write, tokens_uncached=res.input,
                model=model, tokens_in=res.input + res.cache_read + res.cache_write, tokens_out=res.output,
-               cached=res.cache_read, cost_usd=round(res.usd, 6), seconds=res.seconds,
+               cached=res.cache_read, cost_usd=0 if on_sub else round(res.usd, 6), seconds=res.seconds,
                outcome="ok" if res.ok else f"failed: {res.error[:200]}", commit=sha, issues=[n for n, _ in issues],
                calls=res.calls)
     return res
@@ -264,7 +270,8 @@ async def gate(p: Product, version_dir: Path, version: str, order_id: str, repea
     for i in range(repeats):
         sel = [] if i == 0 else ["-m", "money"]
         cmd = _bwrap_args(work / "app_under_test", home) + [
-            "--setenv", "OPENROUTER_API_KEY", os.environ["OPENROUTER_API_KEY"],
+            *[x for k, v in (claude_code.GATEWAY.env() if claude_code.GATEWAY else {"OPENROUTER_API_KEY": os.environ["OPENROUTER_API_KEY"]}).items()
+              for x in ("--setenv", k, v)],
             "--setenv", "PYTHONPATH", "/work", "--chdir", "/work/holdout",
             f"{VENV}/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--junitxml=/work/junit.xml",
             "--rootdir=/work/holdout", *skip, *sel]

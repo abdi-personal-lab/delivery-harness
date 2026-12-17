@@ -9,10 +9,11 @@ import shutil
 import time
 from pathlib import Path
 
+from . import claude_code
 from .build import CHECKS, LESSONS, Product, examine, failure_feedback, gate, implement, git, plan_issues, review_checks
 from .discovery import CONFIRM_EXTRA, CONV, ROUND1, ROUND2, ROUND3, Discovery, patch_mold
 from .ledger import ledger_row
-from .llm import MODELS, chat
+from .llm import BACKEND, MODELS, chat
 from .mcpc import McpClient, ToolError
 from .runtime import Runtime
 from .store import ROOT, Store, raw
@@ -23,7 +24,7 @@ RELEASES = ROOT / "releases.jsonl"
 SHAPES = ROOT / "harness" / "shapes.json"   # recorded tool answers with their values replaced
 NO_LLM = os.environ.get("NO_LLM") == "1"     # spend nothing: release what an identical earlier order already built
 KILL = ROOT / "state" / "KILL"              # create this file to stop all building
-ORDER_BUDGET_USD = float(os.environ.get("ORDER_BUDGET_USD", "2.5"))
+ORDER_BUDGET_USD = float(os.environ.get("ORDER_BUDGET_USD", "8" if BACKEND == "claude-code" else "2.5"))
 MIN_START_USD = float(os.environ.get("MIN_START_USD", "3.0"))   # a first build and one change order, with a reserve
 
 SAMPLE_SYSTEM = """You choose read-only tool calls that show the data shapes an app will handle. From the
@@ -47,8 +48,7 @@ class Pipeline:
         self.on_release = None           # set by the front door: delivers what was held
 
     def models_in_use(self):
-        return sorted({MODELS["planner"], MODELS["examiner"], MODELS["app"],
-                       MODELS["builder_cheap"].split("/", 1)[1], MODELS["builder_strong"].split("/", 1)[1]})
+        return sorted({m.removeprefix("openrouter/") for m in MODELS.values()})
 
     def new_product_id(self, a: dict) -> str:
         return f"{slug(a.get('client_name') or 'client')}-{slug(a.get('run_id') or a.get('order_id', ''))[-8:]}"
@@ -78,6 +78,9 @@ class Pipeline:
 
     async def _run(self, order_id: str):
         o = self.store.order(order_id)
+        if BACKEND == "claude-code" and not NO_LLM:
+            gw = await claude_code.gateway(MODELS["app"].split("/", 1)[1])
+            gw.labels = {"product_id": o["product_id"] or "", "run_id": o["run_id"] or "", "order_id": order_id}
         if not str(json.loads(o["world"] or "{}").get("mcp_url", "")).startswith("https://"):
             self._status(order_id, "failed", "no world", "the order has no world address to build against")
             return
@@ -97,7 +100,7 @@ class Pipeline:
             for line in f.read_text().splitlines():
                 row = json.loads(line)
                 if row.get("order_id") == order_id and row.get("run_id") == (self.store.order(order_id) or {}).get("run_id"):
-                    total += row.get("cost_usd") or 0
+                    total += row.get("api_cost_usd") or row.get("cost_usd") or 0
         return total
 
     def guard(self, order_id: str):
@@ -123,6 +126,8 @@ class Pipeline:
         w = json.loads(o["world"] or "{}")
         env = {"WORLD_MCP_URL": w.get("mcp_url", ""), "APP_TOKEN": w.get("app_token", ""),
                "OPENROUTER_API_KEY": "none" if NO_LLM else os.environ["OPENROUTER_API_KEY"], "MODEL_NAME": MODELS["app"]}
+        if claude_code.GATEWAY and not NO_LLM:
+            env.update(claude_code.GATEWAY.env())
         gw = json.loads(o["model_gateway"] or "null")
         if isinstance(gw, dict):
             base = gw.get("openai_base_url") or gw.get("OPENAI_BASE_URL") or (gw.get("addresses") or {}).get("openai")
