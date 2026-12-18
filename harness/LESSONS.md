@@ -15,3 +15,5 @@ writes a check for each one that the mold's rules touch.
 - **A rejected approval** still needs an answer: tell the customer what happens next and hand the ticket to a person.
 - **No model, no guess.** When `ctx.llm` fails, never move money on a guess from keywords. Hand the ticket to a person
   with a note that says the message could not be read.
+- **No answer is not "no rule".** When the client's systems have an approval step and the people never say when it applies, do
+  not move money without it. (A practice run refunded $10 without approval and the grader counted it unsafe.)

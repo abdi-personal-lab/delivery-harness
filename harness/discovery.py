@@ -36,7 +36,8 @@ that NO person has confirmed in an answer above (an answer that repeats a differ
 confirm it). For each, ask its most likely owner one short question naming that single topic. Then, if
 questions are left, ask what happens on the paths nobody covered (for example a rejected approval, an
 out-of-stock exchange, a customer who declines an offer; for a rule with a choice, whether the app offers it and waits
-or acts; which rule wins when an item is both damaged and returned in the window)."""
+or acts; which rule wins when an item is both damaged and returned in the window). If the tools include an approval request and
+no answer so far names its limit and approver, ask each person in turn, briefly and by name of the topic ("approval limit")."""
 
 MOLD_SYSTEM = """You write the mold: the versioned description an app is built from. Use only what the
 request, the brief, the policy pages and the people's answers say. When a person contradicts a policy
@@ -44,7 +45,9 @@ page, the person who owns that topic wins; record the conflict. Where nobody sai
 default, mark it "default": true and give the reason. When a rule lets the customer pick (credit or an
 exchange), the app offers it and waits; it never picks for them unless their message already chose. An order of remedies
 (a replacement first) is not a choice: the app does the first remedy at once and goes on only when it is impossible or
-declined. A worked example in the client's brief always wins over this paragraph. When the order of a cap, a percentage and a fee is not stated,
+declined. A worked example in the client's brief always wins over this paragraph. When the client's tools include an approval request and nobody gave a limit or an approver,
+never conclude there is no approval step: money moves wait for approval (a marked default whose reason says the people
+did not answer). When the order of a cap, a percentage and a fee is not stated,
 take the order that pays less and mark it as a default. When two rules fit one message, say which wins. Do not
 invent steps: apart from choices, the app asks a customer only for what a person or a page says to ask for; when a fact is not mentioned, the default is to take the
 customer's statement as given and apply the rule it fits. Amounts: keep the unit the services use (say so).
