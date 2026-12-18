@@ -42,8 +42,10 @@ def _h():
     return {"Authorization": f"token {token()}", "Accept": "application/vnd.github+json"}
 
 
-def create_repo(name: str, description: str, private: bool = False) -> tuple[str, str]:
+def create_repo(name: str, description: str, private: bool | None = None) -> tuple[str, str]:
     org = os.environ["GITHUB_APP_ORG"]
+    if private is None:
+        private = os.environ.get("GITHUB_REPOS_PRIVATE", "1") == "1"
     r = httpx.post(f"{API}/orgs/{org}/repos", headers=_h(), timeout=30,
                    json={"name": name, "description": description[:300], "private": private, "has_issues": True})
     if r.status_code == 422 and "already exists" in r.text:
