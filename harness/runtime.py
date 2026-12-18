@@ -55,11 +55,23 @@ class Runtime:
                     "PYTHONPATH": str(path)}
         proc = subprocess.Popen([sys.executable, "-m", "runtime.server"], cwd=path, env=full_env,
                                 stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        (path.parent / f"{version}.pid").write_text(str(proc.pid))
         v = Version(product_id, version, path, port, proc)
         self.versions[key] = v
         self.store.x("insert or replace into releases (product_id, version, port, state, created) "
                      "values (?,?,?,?,?)", product_id, version, port, "starting", time.time())
         return v
+
+    @staticmethod
+    def stop_leftover(path: Path, version: str):
+        """An app started by an earlier harness process outlives it (own session). Stop it before starting again."""
+        f = path.parent / f"{version}.pid"
+        try:
+            pid = int(f.read_text())
+            if Path(f"/proc/{pid}/cwd").resolve() == path.resolve():
+                os.kill(pid, 15)
+        except (OSError, ValueError):
+            pass
 
     async def healthy(self, v: Version, timeout_s: float = 60) -> bool:
         end = time.monotonic() + timeout_s

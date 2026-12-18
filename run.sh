@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
-# Start the harness detached; stop it with: kill $(cat state/harness.pid)
+# Run the harness as a user service that restarts itself (systemd-run, no unit file is installed).
+#   ./run.sh          start          ./run.sh stop     stop          ./run.sh status
 cd "$(dirname "$0")"
-mkdir -p state logs
-if [ -f state/harness.pid ] && kill -0 "$(cat state/harness.pid)" 2>/dev/null; then
-  echo "already running: $(cat state/harness.pid)"; exit 0
-fi
-setsid nohup .venv/bin/python -m harness.main >> logs/stdout.log 2>&1 < /dev/null &
-echo $! > state/harness.pid
-echo "started: $(cat state/harness.pid)"
+UNIT=delivery-harness
+case "${1:-start}" in
+  stop)   systemctl --user stop $UNIT ;;
+  status) systemctl --user status $UNIT --no-pager | head -12 ;;
+  start)
+    if systemctl --user is-active --quiet $UNIT; then echo "already running"; exit 0; fi
+    systemctl --user reset-failed $UNIT 2>/dev/null
+    systemd-run --user --unit=$UNIT --collect -p Restart=always -p RestartSec=5 -p WorkingDirectory="$PWD" \
+      ${NO_LLM:+--setenv=NO_LLM=$NO_LLM} --setenv=PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin" \
+      "$PWD/.venv/bin/python" -m harness.main
+    sleep 2; systemctl --user show $UNIT -p MainPID --value > state/harness.pid; echo "started: $(cat state/harness.pid)" ;;
+esac

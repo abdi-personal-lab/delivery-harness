@@ -63,6 +63,21 @@ class Pipeline:
                 return row["product_id"]
         return product_id or ""
 
+    async def restore_live(self):
+        """After a restart, start again the version each product was serving, so a shift keeps its app."""
+        for row in self.store.q("select product_id, live_version, order_id from products where live_version is not null"):
+            o = self.store.order(row["order_id"] or "")
+            if not o or time.time() - (o["updated"] or 0) > 6 * 3600:
+                continue
+            path = ROOT / "work" / "products" / row["product_id"] / "releases" / row["live_version"]
+            if not path.exists():
+                continue
+            self.runtime.stop_leftover(path, row["live_version"])
+            v = await self.runtime.start(row["product_id"], row["live_version"], path, self._app_env(o))
+            if await self.runtime.healthy(v):
+                await self.runtime.switch(row["product_id"], row["live_version"])
+                log.info("restored %s %s", row["product_id"], row["live_version"])
+
     def resume(self):
         """After a restart, continue every order that was not finished."""
         for row in self.store.q("select order_id from orders where state not in ('live', 'failed')"):

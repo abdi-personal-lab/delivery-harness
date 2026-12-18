@@ -32,9 +32,17 @@ async def main():
     door = FrontDoor(store, runtime, pipeline)
     loop = asyncio.get_running_loop()
     stop = asyncio.Event()
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, stop.set)
+    def on_signal(sig):
+        logging.warning("stopping: received %s", signal.Signals(sig).name)
+        stop.set()
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        loop.add_signal_handler(sig, on_signal, sig)
     task = asyncio.create_task(door.run())
+    if BACKEND == "claude-code" and not NO_LLM:
+        from .claude_code import gateway
+        from .llm import MODELS
+        await gateway(MODELS["app"].split("/", 1)[1])
+    await pipeline.restore_live()
     pipeline.resume()
     left = await balance() if BACKEND == "openrouter" else None
     logging.info("models: %s", "none (NO_LLM)" if NO_LLM else BACKEND)
