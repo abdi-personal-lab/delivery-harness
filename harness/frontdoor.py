@@ -199,7 +199,7 @@ class FrontDoor:
         args = {"message_id": mid, **({"error": error} if error else {"output": output})}
         for attempt in range(3):
             try:
-                await self.relay.call("endpoint_reply", args)
+                await self.relay.call("endpoint_reply", args, timeout=10)
                 return
             except Exception as e:
                 log.warning("reply %s failed (%s), retrying", mid, e)
@@ -224,11 +224,17 @@ class FrontDoor:
                 await asyncio.sleep(1)
 
     async def _ack_and_handle(self, item):
-        try:
-            await self.relay.call("endpoint_inbox_ack", {"message_id": item["message_id"]})
-        except Exception as e:
-            log.warning("ack %s: %s", item.get("message_id"), e)
+        # Work on the item at once; the acknowledgement runs beside it on its own short-lived connection, so a
+        # slow or broken relay connection never delays an answer (a health check has 5 s in all).
+        asyncio.create_task(self._ack(item["message_id"]))
         await self.handle(item)
+
+    async def _ack(self, message_id: str):
+        client = McpClient(os.environ["SIMHOURS_RELAY_URL"], os.environ["SIMHOURS_RELAY_KEY"], timeout=8)
+        try:
+            await client.call("endpoint_inbox_ack", {"message_id": message_id}, timeout=8)
+        except Exception as e:
+            log.warning("ack %s: %s", message_id, e)
 
     async def run(self, pollers: int = 3):
         await asyncio.gather(*(self.poller(i) for i in range(pollers)))
