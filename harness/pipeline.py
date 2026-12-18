@@ -199,22 +199,31 @@ class Pipeline:
             self.answered[order_id] = disc.qa  # the question cap is spent: the new build uses these answers
             return None
         p.init_from(old["repo"], row["commit"])
+        names = {t["name"] for t in old["cp"]["ctx"]["tools"]}
+        known = json.loads(SHAPES.read_text()) if SHAPES.exists() else {}
+        samples = {**old["cp"]["samples"], **{f"{k}__recorded": v for k, v in known.items() if k in names}}
+        shapes_changed = samples != old["cp"]["samples"]
+        ledger_row(product_id=p.id, run_id=run_id, order_id=order_id, stage="repeat-order", commit=row["commit"],
+                   outcome="recorded data shapes changed since the last build: the examiner writes new checks" if shapes_changed
+                   else "same data shapes: the earlier checks are kept")
         changes = {re.sub(r"[^a-z0-9]+", "_", r["order_id"].lower())
                    for r in self.store.q("select order_id from orders where product_id=? and kind='change'", row["product_id"])}
-        shutil.copytree(CHECKS / row["product_id"], p.checks, dirs_exist_ok=True,
-                        ignore=lambda d, names: [n for n in names if any(f"test_change_{c}_" in n for c in changes)])
+        if not shapes_changed:  # checks written against guessed shapes would fail a correct app
+            shutil.copytree(CHECKS / row["product_id"], p.checks, dirs_exist_ok=True,
+                            ignore=lambda d, names: [n for n in names if any(f"test_change_{c}_" in n for c in changes)])
         (p.checks / "OBSOLETE.json").unlink(missing_ok=True)
         shutil.rmtree(p.checks / "gate", ignore_errors=True)
         note = "Not a new policy. These lessons correct how the rules were read in an earlier build:\n\n" + LESSONS
         mold = await patch_mold(disc, old["cp"]["mold"], note, o["virtual_now"])
         mold["version"] = "1.0.0"
-        p.write_mold(mold, old["cp"]["ctx"]["tools"], old["cp"]["samples"])
+        p.write_mold(mold, old["cp"]["ctx"]["tools"], samples)
         await p.ensure_github(f"{o['client_name']}: built by abdi-delivery-harness from order {order_id}")
         n = await p.issue("Correct what the last shift got wrong", f"Order {order_id} repeats {row['order_id']}; started from release {row['commit'][:12]}.\n\n{LESSONS}")
         p.commit(f"Mold 1.0.0 for a repeated order (run {run_id}, order {order_id}, stage discovery)\n\nRefs #{n}")
         self.store.put_product(p.id, data={"client": o["client_name"], "mold": mold, **({"gh": list(p.gh)} if p.gh else {})})
         issue = {"title": "Correct what the last shift got wrong", "body": LESSONS, "rules": []}
-        sha, record = await self._build_and_gate(p, o, mold, [(n, issue)], world, "1.0.0", change_text=note, fresh=False)
+        sha, record = await self._build_and_gate(p, o, mold, [(n, issue)], world, "1.0.0", change_text=note, fresh=False,
+                                                 new_checks=shapes_changed)
         return sha, record, mold
 
     def _built_change(self, p: Product, o: dict, earlier: str) -> str:
@@ -269,7 +278,7 @@ class Pipeline:
                     raise
 
     async def _build_and_gate(self, p: Product, o: dict, mold: dict, issues: list, world: McpClient,
-                              version: str, change_text: str = "", fresh: bool = True) -> tuple[str, dict]:
+                              version: str, change_text: str = "", fresh: bool = True, new_checks: bool = False) -> tuple[str, dict]:
         """Implement and examine in parallel, then gate; on failure, feed back what must hold and try
         again, stepping up the builder model on the last attempt. Returns (commit, gate record)."""
         order_id = o["order_id"]
@@ -287,7 +296,7 @@ class Pipeline:
             self._status(order_id, "building", "implement+examine", f"builder {plan[0]}")
             impl, _cov = await asyncio.gather(
                 implement(p, issues, order_id, plan[0], proxy_url, change_text=change_text, fresh=fresh),
-                self._examine(p, mold, order_id, change_text, o.get("virtual_now", "")))
+                self._examine(p, mold, order_id, "" if new_checks else change_text, o.get("virtual_now", "")))
             record, sha = {}, ""
             for attempt in range(len(plan)):
                 sha = p.commit(f"Build state after attempt {attempt + 1} (run {p.run_id}, order {order_id})")

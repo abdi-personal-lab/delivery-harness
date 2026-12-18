@@ -9,6 +9,7 @@ def setup(tmp_path, monkeypatch, new_answer):
     monkeypatch.setattr(pl, "RELEASES", tmp_path / "releases.jsonl")
     monkeypatch.setattr(pl, "CHECKS", tmp_path / "checks")
     monkeypatch.setattr(pl, "CONV", tmp_path / "conv")
+    monkeypatch.setattr(pl, "SHAPES", tmp_path / "shapes.json")
     monkeypatch.setattr(pl, "ledger_row", lambda **k: k)
     store = Store(tmp_path / "h.db")
     for oid in ("order-1@old", "order-1@new"):

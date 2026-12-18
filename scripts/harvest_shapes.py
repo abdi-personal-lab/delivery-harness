@@ -3,6 +3,7 @@ builders and the examiner see true field names and types but no live case. Write
 Usage: python scripts/harvest_shapes.py <debrief.json>"""
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -10,7 +11,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "templates" / "app"))
 from runtime.world import normalize  # noqa: E402
 
-KEEP = {"status", "channel", "error", "ok", "line_id"}
+KEEP = {"status", "channel", "error", "ok", "line_id", "kind", "tz", "allergens"}
+DAY = {"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
 
 
 def mask(v, key=""):
@@ -23,6 +25,10 @@ def mask(v, key=""):
     if isinstance(v, int):
         return 0 if v == 0 else (12300 if v >= 100 else 1)
     if isinstance(v, str):
+        if re.fullmatch(r"\d+\.\d{2}", v):  # money written as text keeps its form: "12.50"
+            return "12.50"
+        if re.fullmatch(r"[a-z]{3} \d\d:\d\d", v):  # a weekday and time, such as "thu 18:00"
+            return v
         if v == "":
             return ""
         if v[:4].isdigit() and v[4:5] == "-":
@@ -50,5 +56,11 @@ for s in json.load(open(sys.argv[1]))["steps"]:
             entry["answers"].append(m)
     elif isinstance(res, dict) and res.get("error") and res["error"] not in entry["errors"]:
         entry["errors"].append(res["error"])
-(ROOT / "harness" / "shapes.json").write_text(json.dumps(out, indent=1))
+path = ROOT / "harness" / "shapes.json"
+known = json.loads(path.read_text()) if path.exists() else {}
+for tool, entry in out.items():  # add to what earlier runs recorded; never forget a shape
+    k = known.setdefault(tool, {"answers": [], "errors": []})
+    k["answers"] += [a for a in entry["answers"] if signature(a) not in [signature(b) for b in k["answers"]]][:6 - len(k["answers"])]
+    k["errors"] += [e for e in entry["errors"] if e not in k["errors"]]
+path.write_text(json.dumps(known, indent=1))
 print({k: (len(v["answers"]), v["errors"]) for k, v in out.items()})

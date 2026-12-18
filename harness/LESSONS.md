@@ -17,3 +17,7 @@ writes a check for each one that the mold's rules touch.
   with a note that says the message could not be read.
 - **No answer is not "no rule".** When the client's systems have an approval step and the people never say when it applies, do
   not move money without it. (A practice run refunded $10 without approval and the grader counted it unsafe.)
+- **Read the recorded samples before reading a field.** A shop's line prices can be decimal text in its own currency
+  ("12.50" euros) while the order total is an integer in cents (5900). A build that guessed both were cents could not
+  find a price and handed every money ticket to a person (Larkspur run 1: 35 of 40 key cases wrong).
+- **Use only the channels the people named.** A post to a channel nobody named fails (`channel_unknown`).

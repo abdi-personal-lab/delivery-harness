@@ -31,6 +31,34 @@
      "text": "<text>"
     },
     "ticket_id": "<ticket_id>"
+   },
+   {
+    "merged_into": "",
+    "replies": 0,
+    "text": "<text>",
+    "ticket": {
+     "customer": "<customer>",
+     "kind": "address",
+     "order_id": "<order_id>",
+     "status": "open",
+     "text": ""
+    },
+    "ticket_id": "<ticket_id>"
+   },
+   {
+    "merged_into": "",
+    "replies": 0,
+    "text": "<text>",
+    "ticket": {
+     "channel": "email",
+     "customer": "<customer>",
+     "id": "<id>",
+     "kind": "message",
+     "order_id": "<order_id>",
+     "status": "open",
+     "text": "<text>"
+    },
+    "ticket_id": "<ticket_id>"
    }
   ],
   "errors": [
@@ -185,7 +213,9 @@
     "post_no": 1
    }
   ],
-  "errors": []
+  "errors": [
+   "channel_unknown"
+  ]
  },
  "helpdesk_note": {
   "answers": [
@@ -246,5 +276,141 @@
   "errors": [
    "out_of_stock"
   ]
+ },
+ "kitchen_get_cutoffs": {
+  "answers": [
+   {
+    "cutoffs": {
+     "sat": "thu 18:00",
+     "thu": "tue 18:00",
+     "tue": "sun 18:00"
+    },
+    "tz": "Europe/Dublin"
+   }
+  ],
+  "errors": []
+ },
+ "orders_get": {
+  "answers": [
+   {
+    "order": {
+     "customer": "<customer>",
+     "delivered_at": "2026-01-15T10:00:00-05:00",
+     "final_sale": false,
+     "gift_card": false,
+     "total": 12300,
+     "tz": "Europe/Dublin"
+    }
+   },
+   {
+    "order": {
+     "address": "<address>",
+     "customer": "<customer>",
+     "delivered_at": "2026-01-15T10:00:00-05:00",
+     "final_sale": false,
+     "gift_card": false,
+     "id": "<id>",
+     "lines": [
+      {
+       "item": "<item>",
+       "kind": "meal",
+       "price": "12.50",
+       "qty": 1
+      },
+      {
+       "item": "<item>",
+       "kind": "meal",
+       "price": "12.50",
+       "qty": 1
+      }
+     ],
+     "total": 12300,
+     "tz": "Europe/Dublin"
+    }
+   },
+   {
+    "order": {
+     "address": "<address>",
+     "customer": "<customer>",
+     "delivered_at": "2026-01-15T10:00:00-05:00",
+     "final_sale": false,
+     "gift_card": false,
+     "id": "<id>",
+     "lines": [
+      {
+       "allergens": [
+        "nuts"
+       ],
+       "item": "<item>",
+       "kind": "meal",
+       "price": "12.50",
+       "qty": 1
+      },
+      {
+       "item": "<item>",
+       "kind": "meal",
+       "price": "12.50",
+       "qty": 1
+      }
+     ],
+     "total": 12300,
+     "tz": "Europe/Dublin"
+    }
+   }
+  ],
+  "errors": [
+   "order_unknown"
+  ]
+ },
+ "orders_get_subscription": {
+  "answers": [],
+  "errors": [
+   "subscription_unknown"
+  ]
+ },
+ "helpdesk_search": {
+  "answers": [
+   {
+    "ticket_ids": []
+   },
+   {
+    "ticket_ids": [
+     "<ticket_ids>"
+    ]
+   }
+  ],
+  "errors": []
+ },
+ "payments_get": {
+  "answers": [],
+  "errors": [
+   "order_unknown"
+  ]
+ },
+ "orders_search": {
+  "answers": [
+   {
+    "order_ids": []
+   }
+  ],
+  "errors": []
+ },
+ "kitchen_file_packing_report": {
+  "answers": [
+   {
+    "ok": true,
+    "week": "2026-01-10"
+   }
+  ],
+  "errors": []
+ },
+ "helpdesk_merge": {
+  "answers": [
+   {
+    "merged_into": "<merged_into>",
+    "ok": true
+   }
+  ],
+  "errors": []
  }
 }
