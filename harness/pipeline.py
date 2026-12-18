@@ -199,7 +199,11 @@ class Pipeline:
             self.answered[order_id] = disc.qa  # the question cap is spent: the new build uses these answers
             return None
         p.init_from(old["repo"], row["commit"])
-        shutil.copytree(CHECKS / row["product_id"], p.checks, dirs_exist_ok=True)
+        changes = {re.sub(r"[^a-z0-9]+", "_", r["order_id"].lower())
+                   for r in self.store.q("select order_id from orders where product_id=? and kind='change'", row["product_id"])}
+        shutil.copytree(CHECKS / row["product_id"], p.checks, dirs_exist_ok=True,
+                        ignore=lambda d, names: [n for n in names if any(f"test_change_{c}_" in n for c in changes)])
+        (p.checks / "OBSOLETE.json").unlink(missing_ok=True)
         shutil.rmtree(p.checks / "gate", ignore_errors=True)
         note = "Not a new policy. These lessons correct how the rules were read in an earlier build:\n\n" + LESSONS
         mold = await patch_mold(disc, old["cp"]["mold"], note, o["virtual_now"])
@@ -223,6 +227,15 @@ class Pipeline:
                 git(p.repo, "fetch", "-q", str(ROOT / "work" / "products" / earlier / "repo"), sha, check=False)
                 return sha
         raise RuntimeError("no earlier build of this change order, and NO_LLM is set")
+
+    async def _report_live(self, world: McpClient, order_id: str, version: str, sha: str):
+        for attempt in range(4):
+            try:
+                return await world.call("report_change_live", {"order_id": raw(order_id), "version": version, "commit_sha": sha})
+            except ToolError as e:
+                if "run_ended" in str(e) or attempt == 3:
+                    raise
+                await asyncio.sleep(2 * (attempt + 1))
 
     async def _samples(self, world: McpClient, ctx: dict, p: Product, order_id: str) -> dict:
         reads = [t for t in ctx["tools"] if re.search(r"(get|find|search|list|read|returns)", t["name"])
@@ -431,7 +444,9 @@ class Pipeline:
                     await self._change(o)
                 except TimeoutError:
                     raise
-                except Exception:
+                except Exception as e:
+                    if "run_ended" in str(e) or self.store.order(o["order_id"])["release"]:
+                        raise  # the run is over, or the change is already live: nothing to build again
                     log.exception("change %s: first try failed; trying once more", o["order_id"])
                     await self._change(o)
         finally:
@@ -481,7 +496,8 @@ class Pipeline:
                 ledger_row(product_id=pid, run_id=run_id, order_id=order_id, stage="gate-override",
                            outcome=f"change released with {len(record.get('failed', []))} failing checks", commit=sha)
             await self._deploy(p, o, version, sha)
-            r = await world.call("report_change_live", {"order_id": raw(order_id), "version": version, "commit_sha": sha})
+            self.store.set_order(order_id, release=version)  # live from here on, whatever the report does
+            r = await self._report_live(world, order_id, version, sha)
             prod["data"]["mold"] = mold
             self.store.put_product(pid, data=prod["data"])
             self._release_row(p, o, version, sha, record, "change")
