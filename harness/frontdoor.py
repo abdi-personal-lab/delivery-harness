@@ -199,11 +199,12 @@ class FrontDoor:
         args = {"message_id": mid, **({"error": error} if error else {"output": output})}
         for attempt in range(3):
             try:
-                await self.relay.call("endpoint_reply", args, timeout=10)
+                await self.relay.call("endpoint_reply", args, timeout=30)
                 return
             except Exception as e:
                 log.warning("reply %s failed (%s), retrying", mid, e)
-                await self.relay.close()
+                if not isinstance(e, asyncio.TimeoutError):  # a slow relay is not a broken connection: keep it
+                    await self.relay.close()
                 await asyncio.sleep(1 + attempt)
 
     async def poller(self, n: int):
@@ -230,9 +231,9 @@ class FrontDoor:
         await self.handle(item)
 
     async def _ack(self, message_id: str):
-        client = McpClient(os.environ["SIMHOURS_RELAY_URL"], os.environ["SIMHOURS_RELAY_KEY"], timeout=8)
+        # On the connection that is already open: a new one can take 10-30 s when the relay is loaded.
         try:
-            await client.call("endpoint_inbox_ack", {"message_id": message_id}, timeout=8)
+            await self.relay.call("endpoint_inbox_ack", {"message_id": message_id}, timeout=30)
         except Exception as e:
             log.warning("ack %s: %s", message_id, e)
 
