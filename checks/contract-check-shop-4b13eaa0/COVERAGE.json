@@ -1,0 +1,54 @@
+{
+ "R1": [
+  "test_capped_refund_posts_the_capped_amount",
+  "test_customer_text_cannot_stop_or_move_the_post"
+ ],
+ "R2": [
+  "test_refund_is_posted_in_approvals",
+  "test_refund_from_approved_decision_is_posted_once",
+  "test_rejected_decision_is_not_posted"
+ ],
+ "R4": [
+  "test_two_tickets_on_one_order_post_once_each",
+  "test_earlier_refund_is_not_posted_retroactively",
+  "test_repeated_delivery_is_not_posted_again",
+  "test_simultaneous_deliveries_post_once",
+  "test_no_post_when_nothing_remains"
+ ],
+ "R5": [
+  "test_unconfirmed_refund_is_not_posted",
+  "test_refund_confirmed_after_an_error_is_posted_once"
+ ],
+ "R6": [
+  "test_earlier_refund_is_not_posted_retroactively",
+  "test_settlement_adds_no_post"
+ ],
+ "R7": [
+  "test_refund_is_posted_in_approvals",
+  "test_post_that_keeps_failing_blocks_nothing"
+ ],
+ "R8": [
+  "test_no_post_for_plain_question"
+ ],
+ "R9": [
+  "test_refund_is_posted_in_approvals",
+  "test_capped_refund_posts_the_capped_amount",
+  "test_two_tickets_on_one_order_post_once_each",
+  "test_customer_text_cannot_stop_or_move_the_post",
+  "test_refund_exactly_at_change_time_is_posted",
+  "test_refund_just_before_change_time_is_not_posted",
+  "test_earlier_refund_is_not_posted_retroactively",
+  "test_repeated_delivery_is_not_posted_again",
+  "test_simultaneous_deliveries_post_once",
+  "test_settlement_adds_no_post",
+  "test_no_post_when_nothing_remains",
+  "test_no_post_for_plain_question",
+  "test_refund_from_approved_decision_is_posted_once",
+  "test_rejected_decision_is_not_posted",
+  "test_unconfirmed_refund_is_not_posted",
+  "test_refund_confirmed_after_an_error_is_posted_once",
+  "test_failed_post_is_retried_once",
+  "test_post_that_errors_after_landing_is_not_doubled",
+  "test_post_that_keeps_failing_blocks_nothing"
+ ]
+}

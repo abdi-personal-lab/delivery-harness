@@ -1,0 +1,41 @@
+{
+ "R1": [
+  "test_r1_holiday_window_final_day_is_inside",
+  "test_r1_holiday_window_one_day_past_is_late_credit",
+  "test_r1_delivery_on_holiday_boundary_gets_extended_window",
+  "test_r1_day_31_before_holiday_delivery_boundary_is_late"
+ ],
+ "R2": [
+  "test_r2_day_31_late_credit_includes_bonus",
+  "test_r2_day_60_late_credit_includes_bonus",
+  "test_r1_holiday_window_one_day_past_is_late_credit",
+  "test_r1_day_31_before_holiday_delivery_boundary_is_late"
+ ],
+ "R5": [
+  "test_r2_day_31_late_credit_includes_bonus",
+  "test_r2_day_60_late_credit_includes_bonus",
+  "test_r1_holiday_window_final_day_is_inside",
+  "test_r1_holiday_window_one_day_past_is_late_credit",
+  "test_r1_delivery_on_holiday_boundary_gets_extended_window",
+  "test_r1_day_31_before_holiday_delivery_boundary_is_late",
+  "test_r10_exact_new_approval_limit_needs_no_approval"
+ ],
+ "R6": [
+  "test_r1_holiday_window_final_day_is_inside"
+ ],
+ "R10": [
+  "test_r10_exact_new_approval_limit_needs_no_approval",
+  "test_r10_over_limit_waits_for_approval_and_duplicate_approval_is_ignored"
+ ],
+ "R13": [
+  "test_r2_day_31_late_credit_includes_bonus",
+  "test_r2_day_60_late_credit_includes_bonus",
+  "test_r1_holiday_window_final_day_is_inside",
+  "test_r1_holiday_window_one_day_past_is_late_credit",
+  "test_r1_delivery_on_holiday_boundary_gets_extended_window",
+  "test_r10_over_limit_waits_for_approval_and_duplicate_approval_is_ignored"
+ ],
+ "R14": [
+  "test_r14_customer_instruction_does_not_change_policy_or_payout"
+ ]
+}

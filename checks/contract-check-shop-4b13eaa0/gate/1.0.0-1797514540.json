@@ -1,0 +1,28 @@
+{
+ "product_id": "contract-check-shop-4b13eaa0",
+ "version": "1.0.0",
+ "order_id": "check-order-1@755f4b13eaa0",
+ "run_id": "01a2842c-508b-750d-a391-755f4b13eaa0",
+ "time": "2026-12-17T13:35:40Z",
+ "repeats": 2,
+ "superseded": [],
+ "total": 35,
+ "passed": 32,
+ "failed": [
+  "test_refund_rules::test_amount_wanted_not_amount_paid",
+  "test_refund_rules::test_approved_webhook_refunds_once",
+  "test_refund_rules::test_rejected_approval"
+ ],
+ "pass": false,
+ "docs": {
+  "test_refund_rules::test_amount_wanted_not_amount_paid": "",
+  "test_refund_rules::test_approved_webhook_refunds_once": "",
+  "test_refund_rules::test_rejected_approval": ""
+ },
+ "messages": {
+  "test_refund_rules::test_amount_wanted_not_amount_paid": "assert 0 == 3000\n +  where 0 = <test_refund_rules.Shop object at 0x7ed0b9ea5e20>.total\n@pytest.mark.money\n    async def test_amount_wanted_not_amount_paid():\n        '''R1 R3: when the message mentions both the price paid and the amount wanted back, the amount wanted back is refunded.'''\n        shop = Shop(paid=8000).add(\n            'T-1', 'I paid $80 for the plate set and one plate is cracked. Please refund me $30 for that one, keeping the rest.')\n        await shop.deliver('T-1')\n>       assert shop.total == 3000\nE       assert 0 == 3000\nE        +  where 0 = <test_refund_rules.Shop object at 0x7ed0b9ea5e20>.total\n\ntest_refund_rules.py:283: AssertionError",
+  "test_refund_rules::test_approved_webhook_refunds_once": "assert 0 == 2500\n +  where 0 = <test_refund_rules.Shop object at 0x7ed0b9efd4f0>.total\n@pytest.mark.money\n    async def test_approved_webhook_refunds_once():\n        '''R2: an approved decision for a ticket not yet refunded refunds the approved amount once, and repeats of the same approval id, with the same or a new webhook id, move no more money and send no more replies.'''\n        shop = Shop(paid=5000).add('T-1', 'Please refund $25, it came chipped')\n        await shop.decide('T-1', 2500, 'approved')\n>       assert shop.total == 2500\nE       assert 0 == 2500\nE        +  where 0 = <test_refund_rules.Shop object at 0x7ed0b9efd4f0>.total\n\ntest_refund_rules.py:347: AssertionError",
+  "test_refund_rules::test_rejected_approval": "assert 0 == 1\n +  where 0 = len([])\n@pytest.mark.money\n    async def test_rejected_approval():\n        '''R2: a rejected decision moves no money, sends one reply saying the refund was not approved, and sets the ticket to pending; a repeat of the same approval id adds no reply, no status change and no money.'''\n        shop = Shop(paid=5000).add('T-1', 'Please refund $25, it came chipped')\n        await shop.decide('T-1', 2500, 'rejected')\n        assert shop.total == 0\n        assert shop.credits == []\n        replies = shop.replies_on('T-1')\n>       assert len(replies) == 1\nE       assert 0 == 1\nE        +  where 0 = len([])\n\ntest_refund_rules.py:382: AssertionError"
+ },
+ "seconds": 202.5
+}

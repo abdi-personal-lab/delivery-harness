@@ -1,0 +1,30 @@
+{
+ "R1": [
+  "test_refund_post_starts_at_change_order_cutoff",
+  "test_refund_just_before_change_order_cutoff_is_not_posted"
+ ],
+ "R2": [
+  "test_refund_post_starts_at_change_order_cutoff",
+  "test_refund_just_before_change_order_cutoff_is_not_posted"
+ ],
+ "R4": [
+  "test_repeated_post_change_delivery_posts_only_once"
+ ],
+ "R9": [
+  "test_refund_post_starts_at_change_order_cutoff",
+  "test_refund_just_before_change_order_cutoff_is_not_posted"
+ ],
+ "R10": [
+  "test_refund_post_starts_at_change_order_cutoff",
+  "test_refund_just_before_change_order_cutoff_is_not_posted"
+ ],
+ "R11": [
+  "test_settlement_events_do_not_post_again_after_change"
+ ],
+ "R12": [
+  "test_refund_post_starts_at_change_order_cutoff",
+  "test_refund_just_before_change_order_cutoff_is_not_posted",
+  "test_repeated_post_change_delivery_posts_only_once",
+  "test_settlement_events_do_not_post_again_after_change"
+ ]
+}

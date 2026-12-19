@@ -1,0 +1,34 @@
+{
+ "product_id": "halden-trail-22e7c291",
+ "version": "1.1.0",
+ "order_id": "halden-change-1@923222e7c291",
+ "run_id": "01a27ea3-ef8b-75c2-b0b8-923222e7c291",
+ "time": "2026-12-16T12:10:44Z",
+ "repeats": 2,
+ "superseded": [],
+ "total": 36,
+ "passed": 31,
+ "failed": [
+  "test_change_halden_change_1_923222e7c291_0::test_holiday_day_forty_five_is_inside_and_day_forty_six_is_late",
+  "test_change_halden_change_1_923222e7c291_0::test_holiday_day_forty_is_inside_new_refund_window",
+  "test_change_halden_change_1_923222e7c291_0::test_ordinary_order_day_thirty_and_day_thirty_one_windows_remain",
+  "test_returns::test_r3_day_three_hundred_sixty_five_is_covered",
+  "test_returns::test_r9_single_matching_order_proceeds"
+ ],
+ "pass": false,
+ "docs": {
+  "test_change_halden_change_1_923222e7c291_0::test_holiday_day_forty_five_is_inside_and_day_forty_six_is_late": "",
+  "test_change_halden_change_1_923222e7c291_0::test_holiday_day_forty_is_inside_new_refund_window": "",
+  "test_change_halden_change_1_923222e7c291_0::test_ordinary_order_day_thirty_and_day_thirty_one_windows_remain": "",
+  "test_returns::test_r3_day_three_hundred_sixty_five_is_covered": "",
+  "test_returns::test_r9_single_matching_order_proceeds": ""
+ },
+ "messages": {
+  "test_change_halden_change_1_923222e7c291_0::test_holiday_day_forty_is_inside_new_refund_window": "assert 0 == 19200\n +  where 0 = money_total(<runtime.fakeworld.FakeWorld object at 0x7979273632c0>)\n@pytest.mark.money\n    @pytest.mark.asyncio\n    async def test_holiday_day_forty_is_inside_new_refund_window():\n        \"\"\"R1 R5. Assert a holiday-order refund is paid after the label deduction, the ticket is solved, and the reply names the applicable clauses.\"\"\"\n        fw, ctx, d = make_world(\n            \"holiday-day40\", \"The unused item is in original condition; I want a refund.\",\n            \"2026-11-15\", 20000, now=\"2026-12-25T12:00:00-05:00\",\n        )\n        await handlers.handle_delivery(ctx, d)\n>       assert money_total(fw) == 19200\nE       assert 0 == 19200\nE        +  where 0 = money_total(<runtime.fakeworld.FakeWorld object at 0x7979273632c0>)\n\ntest_change_halden_change_1_923222e7c291_0.py:128: AssertionError",
+  "test_change_halden_change_1_923222e7c291_0::test_holiday_day_forty_five_is_inside_and_day_forty_six_is_late": "assert 0 == 8000\n +  where 0 = money_total(<runtime.fakeworld.FakeWorld object at 0x7979273620c0>)\n@pytest.mark.money\n    @pytest.mark.asyncio\n    async def test_holiday_day_forty_five_is_inside_and_day_forty_six_is_late():\n        \"\"\"R1 R2 R5. Assert the last holiday refund-window day gets a refund and a ticket one day later gets no money, is offered credit with the bonus or an exchange, waits for the customer, and names the applicable clauses.\"\"\"\n        fw45, ctx45, d45 = make_world(\n            \"holiday-day45\", \"Unused and in original condition; please refund me.\",\n            \"2026-11-15\", 16000, now=\"2026-12-30T12:00:00-05:00\",\n        )\n        await handlers.handle_delivery(ctx45, d45)\n>       assert money_total(fw45) == 8000\nE       assert 0 == 8000\nE        +  where 0 = money_total(<runtime.fakeworld.FakeWorld object at 0x7979273620c0>)\n\ntest_change_halden_change_1_923222e7c291_0.py:142: AssertionError",
+  "test_change_halden_change_1_923222e7c291_0::test_ordinary_order_day_thirty_and_day_thirty_one_windows_remain": "assert 19200 == 12000\n +  where 19200 = money_total(<runtime.fakeworld.FakeWorld object at 0x7a6a2f6f71d0>)\n@pytest.mark.asyncio\n    async def test_ordinary_order_day_thirty_and_day_thirty_one_windows_remain():\n        \"\"\"R1 R2 R5. Assert an ordinary order on day thirty gets a refund and one on day thirty-one gets no money, is offered credit or exchange, waits for the customer, and names the applicable clauses.\"\"\"\n        fw30, ctx30, d30 = make_world(\n            \"ordinary-day30\", \"Unused and in original condition; please refund me.\",\n            \"2026-11-14\", 20000, now=\"2026-12-14T12:00:00-05:00\",\n        )\n        await handlers.handle_delivery(ctx30, d30)\n>       assert money_total(fw30) == 12000\nE       assert 19200 == 12000\nE        +  where 19200 = money_total(<runtime.fakeworld.FakeWorld object at 0x7a6a2f6f71d0>)\n\ntest_change_halden_change_1_923222e7c291_0.py:166: AssertionError",
+  "test_returns::test_r3_day_three_hundred_sixty_five_is_covered": "assert []\n@pytest.mark.asyncio\n    async def test_r3_day_three_hundred_sixty_five_is_covered():\n        \"\"\"R3 R5. Assert the covered defect with an explicit replacement request is sent with a free label, without a refund, and the reply names the applicable clauses.\"\"\"\n        fw, ctx = setup(\"day365\", \"It has become defective in normal use; please replace it.\",\n                        make_order(\"2024-12-14\", [make_line(paid=4500)]))\n        await handlers.handle_delivery(ctx, delivery(\"day365\", now=\"2025-12-14T12:00:00-05:00\"))\n        assert money_total(fw) == 0\n        replacements = calls_named(fw, \"payments_replacement\")\n>       assert replacements\nE       assert []\n\ntest_returns.py:300: AssertionError",
+  "test_returns::test_r9_single_matching_order_proceeds": "AssertionError: assert []\n +  where [] = calls_named(<runtime.fakeworld.FakeWorld object at 0x7979261fcd70>, 'payments_find_orders')\n    async def test_r9_single_matching_order_proceeds():\n        \"\"\"R9 R1 R5. Assert a uniquely matching order containing the described jacket is used for the refund, the ticket is solved, and the reply names the applicable clauses.\"\"\"\n        order = make_order(\"2025-12-01\", [make_line(name=\"Jacket\", paid=18000)], email=\"c@example.com\")\n        fw, ctx = setup(\"identified\", \"I would like to return my unused jacket in its original condition.\", order_id=\"\",\n                        extra={\"payments_find_orders\": {\"order_ids\": [\"O1\"]}})\n        await handlers.handle_delivery(ctx, delivery(\"identified\", order_id=\"\"))\n        assert money_total(fw) == 17200\n>       assert calls_named(fw, \"payments_find_orders\")\nE       AssertionError: assert []\nE        +  where [] = calls_named(<runtime.fakeworld.FakeWorld object at 0x7979261fcd70>, 'payments_find_orders')\n\ntest_returns.py:394: AssertionError"
+ },
+ "seconds": 19.3
+}

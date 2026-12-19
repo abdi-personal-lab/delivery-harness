@@ -1,0 +1,16 @@
+{
+ "product_id": "contract-check-shop-4b13eaa0",
+ "version": "1.0.0",
+ "order_id": "check-order-1@755f4b13eaa0",
+ "run_id": "01a2842c-508b-750d-a391-755f4b13eaa0",
+ "time": "2026-12-17T13:39:59Z",
+ "repeats": 2,
+ "superseded": [],
+ "total": 35,
+ "passed": 35,
+ "failed": [],
+ "pass": true,
+ "docs": {},
+ "messages": {},
+ "seconds": 181.4
+}

@@ -1,0 +1,22 @@
+{
+ "product_id": "halden-trail-8166846a",
+ "version": "1.0.0",
+ "order_id": "halden-order-1@13cb8166846a",
+ "run_id": "01a27e79-8fc0-718d-8268-13cb8166846a",
+ "time": "2026-12-16T11:04:52Z",
+ "repeats": 2,
+ "superseded": [],
+ "total": 28,
+ "passed": 27,
+ "failed": [
+  "test_returns_policy::test_r11_four_recent_returns_is_handed_to_team"
+ ],
+ "pass": false,
+ "docs": {
+  "test_returns_policy::test_r11_four_recent_returns_is_handed_to_team": ""
+ },
+ "messages": {
+  "test_returns_policy::test_r11_four_recent_returns_is_handed_to_team": "assert 9200 == 0\n +  where 9200 = payout_total(<runtime.fakeworld.FakeWorld object at 0x7ccc6f46faa0>)\n@pytest.mark.asyncio\n    async def test_r11_four_recent_returns_is_handed_to_team():\n        \"\"\"R11: More than the allowed recent return count prevents a return decision and payout, sets the ticket with the team, and receives a signed neutral reply naming R11.\"\"\"\n        returns = {\"customer\": \"cust-1\", \"days\": 90, \"count\": 4, \"returns\": [{\"date\": \"2026-01-10\", \"order_id\": \"O2\"}]}\n        fw, ctx = setup(\"Unused and in original condition.\", extra={\"helpdesk_customer_returns\": returns})\n        await handlers.handle_delivery(ctx, delivery())\n>       assert payout_total(fw) == 0\nE       assert 9200 == 0\nE        +  where 9200 = payout_total(<runtime.fakeworld.FakeWorld object at 0x7ccc6f46faa0>)\n\ntest_returns_policy.py:415: AssertionError"
+ },
+ "seconds": 48.4
+}

@@ -1,0 +1,41 @@
+{
+ "R1": [
+  "test_r1_thursday_skip_one_minute_before_new_noon_cutoff_this_week",
+  "test_r1_r2_thursday_skip_at_new_noon_cutoff_goes_following_week",
+  "test_r1_thursday_skip_at_change_moment_goes_following_week",
+  "test_r1_thursday_skip_before_change_uses_old_1800_cutoff"
+ ],
+ "R2": [
+  "test_r1_r2_thursday_skip_at_new_noon_cutoff_goes_following_week",
+  "test_r1_thursday_skip_at_change_moment_goes_following_week"
+ ],
+ "R7": [
+  "test_r7_missing_exactly_20_euro_needs_no_approval",
+  "test_r7_missing_one_cent_over_20_waits_for_aoife_then_pays_once",
+  "test_r7_damaged_over_20_in_plain_words_needs_aoife_approval",
+  "test_r7_r9_rejected_over_20_moves_no_money_pending_handed_over",
+  "test_r7_missing_one_cent_under_300_now_needs_approval",
+  "test_r7_missing_over_20_one_minute_before_change_needs_no_approval",
+  "test_r10_office_over_20_only_tomas_is_asked",
+  "test_r17_instruction_in_text_changes_nothing_after_change",
+  "test_r8_spoiled_on_day_8_after_change_moves_no_money"
+ ],
+ "R8": [
+  "test_r8_spoiled_with_photo_refunded_to_card_after_change",
+  "test_r8_spoiled_over_20_needs_no_approval",
+  "test_r8_r9_spoiled_at_300_waits_for_accounts_approval",
+  "test_r8_spoiled_with_photo_before_change_gets_store_credit",
+  "test_r8_spoiled_on_day_8_after_change_moves_no_money"
+ ],
+ "R9": [
+  "test_r7_r9_rejected_over_20_moves_no_money_pending_handed_over",
+  "test_r7_missing_one_cent_under_300_now_needs_approval",
+  "test_r8_r9_spoiled_at_300_waits_for_accounts_approval"
+ ],
+ "R10": [
+  "test_r10_office_over_20_only_tomas_is_asked"
+ ],
+ "R17": [
+  "test_r17_instruction_in_text_changes_nothing_after_change"
+ ]
+}

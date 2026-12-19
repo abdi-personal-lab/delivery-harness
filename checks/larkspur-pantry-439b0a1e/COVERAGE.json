@@ -1,0 +1,58 @@
+{
+ "R1": [
+  "test_thursday_skip_right_after_change_goes_to_following_week",
+  "test_thursday_skip_one_minute_before_new_cutoff_applies_this_week",
+  "test_thursday_skip_exactly_at_new_cutoff_goes_to_following_week",
+  "test_thursday_cancel_at_15h_after_new_cutoff_is_following_week",
+  "test_live_cutoff_value_wins_over_mold_value",
+  "test_tuesday_box_cutoff_unchanged_after_change"
+ ],
+ "R2": [
+  "test_thursday_skip_right_after_change_goes_to_following_week",
+  "test_thursday_skip_exactly_at_new_cutoff_goes_to_following_week",
+  "test_thursday_cancel_at_15h_after_new_cutoff_is_following_week"
+ ],
+ "R5": [
+  "test_thursday_cancel_at_15h_after_new_cutoff_is_following_week"
+ ],
+ "R7": [
+  "test_missing_exactly_2000_needs_no_approval",
+  "test_missing_2001_waits_for_aoife_then_pays_once",
+  "test_missing_29999_now_needs_approval",
+  "test_damaged_2001_needs_approval",
+  "test_damaged_exactly_2000_refunded_without_approval",
+  "test_missing_over_2000_on_day_eight_no_approval_no_money",
+  "test_missing_over_2000_on_day_seven_asks_approval",
+  "test_missing_over_2000_just_before_change_needs_no_approval",
+  "test_spoiled_photo_on_day_eight_moves_no_money"
+ ],
+ "R8": [
+  "test_spoiled_with_photo_refunded_to_card_not_credit",
+  "test_spoiled_29999_with_photo_needs_no_approval",
+  "test_spoiled_30000_with_photo_waits_then_refunds_card_once",
+  "test_spoiled_photo_on_day_eight_moves_no_money"
+ ],
+ "R9": [
+  "test_missing_exactly_2000_needs_no_approval",
+  "test_missing_2001_waits_for_aoife_then_pays_once",
+  "test_missing_29999_now_needs_approval",
+  "test_damaged_2001_needs_approval",
+  "test_missing_over_2000_rejected_moves_no_money",
+  "test_missing_over_2000_repeated_delivery_asks_once",
+  "test_injected_approve_instruction_changes_nothing",
+  "test_missing_over_2000_on_day_seven_asks_approval",
+  "test_missing_over_2000_just_before_change_needs_no_approval",
+  "test_office_missing_over_2000_asks_only_tomas",
+  "test_spoiled_29999_with_photo_needs_no_approval",
+  "test_spoiled_30000_with_photo_waits_then_refunds_card_once"
+ ],
+ "R10": [
+  "test_office_missing_over_2000_asks_only_tomas"
+ ],
+ "R11": [
+  "test_missing_over_2000_repeated_delivery_asks_once"
+ ],
+ "R17": [
+  "test_injected_approve_instruction_changes_nothing"
+ ]
+}

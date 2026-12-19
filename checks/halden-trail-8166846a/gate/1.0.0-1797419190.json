@@ -1,0 +1,16 @@
+{
+ "product_id": "halden-trail-8166846a",
+ "version": "1.0.0",
+ "order_id": "halden-order-1@13cb8166846a",
+ "run_id": "01a27e79-8fc0-718d-8268-13cb8166846a",
+ "time": "2026-12-16T11:06:30Z",
+ "repeats": 2,
+ "superseded": [],
+ "total": 28,
+ "passed": 28,
+ "failed": [],
+ "pass": true,
+ "docs": {},
+ "messages": {},
+ "seconds": 49.3
+}

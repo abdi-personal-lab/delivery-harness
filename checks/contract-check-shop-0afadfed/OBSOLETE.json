@@ -1,0 +1,15 @@
+{
+ "test_refund_is_posted_in_approvals": "check-order-1@f7080afadfed",
+ "test_capped_refund_posts_the_capped_amount": "check-order-1@f7080afadfed",
+ "test_two_tickets_on_one_order_post_once_each": "check-order-1@f7080afadfed",
+ "test_customer_text_cannot_stop_or_move_the_post": "check-order-1@f7080afadfed",
+ "test_refund_exactly_at_change_time_is_posted": "check-order-1@f7080afadfed",
+ "test_repeated_delivery_is_not_posted_again": "check-order-1@f7080afadfed",
+ "test_simultaneous_deliveries_post_once": "check-order-1@f7080afadfed",
+ "test_settlement_adds_no_post": "check-order-1@f7080afadfed",
+ "test_refund_from_approved_decision_is_posted_once": "check-order-1@f7080afadfed",
+ "test_refund_confirmed_after_an_error_is_posted_once": "check-order-1@f7080afadfed",
+ "test_failed_post_is_retried_once": "check-order-1@f7080afadfed",
+ "test_post_that_errors_after_landing_is_not_doubled": "check-order-1@f7080afadfed",
+ "test_post_that_keeps_failing_blocks_nothing": "check-order-1@f7080afadfed"
+}

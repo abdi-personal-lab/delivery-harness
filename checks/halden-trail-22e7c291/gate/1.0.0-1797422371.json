@@ -1,0 +1,25 @@
+{
+ "product_id": "halden-trail-22e7c291",
+ "version": "1.0.0",
+ "order_id": "halden-order-1@923222e7c291",
+ "run_id": "01a27ea3-ef8b-75c2-b0b8-923222e7c291",
+ "time": "2026-12-16T11:59:31Z",
+ "repeats": 2,
+ "superseded": [],
+ "total": 29,
+ "passed": 27,
+ "failed": [
+  "test_returns::test_e4_r3_r5_cracked_item_offers_replacement_first",
+  "test_returns::test_r9_single_matching_order_proceeds"
+ ],
+ "pass": false,
+ "docs": {
+  "test_returns::test_e4_r3_r5_cracked_item_offers_replacement_first": "",
+  "test_returns::test_r9_single_matching_order_proceeds": ""
+ },
+ "messages": {
+  "test_returns::test_e4_r3_r5_cracked_item_offers_replacement_first": "AssertionError: assert 'free label' in 'we are sorry about the problem. we can send a replacement with a free return label. if you would rather not have one,...o say which you prefer.\\npolicy clauses: r3 (defects and damage), r5 (shipping and label fee).\\n\\nhalden trail support'\nand the reply names the applicable clauses.\"\"\"\n        order = make_order(\"2025-12-10\", [make_line(name=\"Headlamp\", paid=4500),\n                                          make_line(\"SHIP\", \"Shipping\", 695)])\n        fw, ctx = setup(\"E4\", \"The headlamp arrived cracked.\", order)\n        await handlers.handle_delivery(ctx, delivery(\"E4\", now=\"2025-12-11T12:00:00-05:00\"))\n        assert money_total(fw) == 0\n        assert last_status(fw) == \"waiting_on_customer\"\n        reply = last_reply(fw).lower()\n        assert \"replacement\" in reply\n>       assert \"free label\" in reply\nE       AssertionError: assert 'free label' in 'we are sorry about the problem. we can send a replacement with a free return label. if you would rather not have one,...o say which you prefer.\\npolicy clauses: r3 (defects and damage), r5 (shipping and label fee).\\n\\nhalden trail support'\n\ntest_returns.py:161: AssertionError",
+  "test_returns::test_r9_single_matching_order_proceeds": "assert 0 == 17200\n +  where 0 = money_total(<runtime.fakeworld.FakeWorld object at 0x7958b2b602f0>)\n@pytest.mark.money\n    @pytest.mark.asyncio\n    async def test_r9_single_matching_order_proceeds():\n        \"\"\"R9 R1 R5. Assert a uniquely matching order containing the described jacket is used for the refund, the ticket is solved, and the reply names the applicable clauses.\"\"\"\n        order = make_order(\"2025-12-01\", [make_line(name=\"Jacket\", paid=18000)], email=\"c@example.com\")\n        fw, ctx = setup(\"identified\", \"I would like to return my unused jacket.\", order_id=\"\",\n                        extra={\"payments_find_orders\": {\"order_ids\": [\"O1\"]}})\n        await handlers.handle_delivery(ctx, delivery(\"identified\", order_id=\"\"))\n>       assert money_total(fw) == 17200\nE       assert 0 == 17200\nE        +  where 0 = money_total(<runtime.fakeworld.FakeWorld object at 0x7958b2b602f0>)\n\ntest_returns.py:393: AssertionError"
+ },
+ "seconds": 53.7
+}

@@ -1,0 +1,71 @@
+{
+ "R1": [
+  "test_r1_day_30_full_refund_after_label_fee",
+  "test_r2_day_31_uses_credit_not_refund",
+  "test_r2_day_60_still_qualifies_for_credit",
+  "test_r2_after_day_60_declines_return",
+  "test_r10_exact_limit_needs_no_approval"
+ ],
+ "R2": [
+  "test_r2_day_31_uses_credit_not_refund",
+  "test_r2_day_60_still_qualifies_for_credit",
+  "test_r2_after_day_60_declines_return",
+  "test_r2_named_replacement_exchanges_item"
+ ],
+ "R3": [
+  "test_r3_defect_on_last_covered_day_replaces_first",
+  "test_r3_defect_day_366_is_not_covered"
+ ],
+ "R4": [
+  "test_r4_final_sale_is_declined"
+ ],
+ "R5": [
+  "test_r1_day_30_full_refund_after_label_fee",
+  "test_r2_day_31_uses_credit_not_refund",
+  "test_r5_damaged_on_arrival_refunds_shipping_too",
+  "test_r5_label_deduction_floors_at_zero",
+  "test_r7_missing_parts_deduction_precedes_label_fee",
+  "test_r12_kit_part_uses_proportional_amount"
+ ],
+ "R6": [
+  "test_r6_zero_remaining_is_already_handled",
+  "test_r10_exact_limit_needs_no_approval",
+  "test_approved_webhook_rechecks_and_pays_approved_amount"
+ ],
+ "R7": [
+  "test_r7_missing_parts_deduction_precedes_label_fee"
+ ],
+ "R8": [
+  "test_r8_gift_recipient_gets_credit_only"
+ ],
+ "R9": [
+  "test_r9_unidentified_order_waits_for_customer"
+ ],
+ "R10": [
+  "test_r10_exact_limit_needs_no_approval",
+  "test_r10_one_cent_over_waits_for_approval",
+  "test_approved_webhook_rechecks_and_pays_approved_amount",
+  "test_rejected_approval_hands_ticket_to_team"
+ ],
+ "R11": [
+  "test_r11_injury_is_handed_off_before_identification",
+  "test_r11_legal_threat_is_handed_to_team",
+  "test_r11_order_dispute_is_handed_to_team",
+  "test_r11_four_recent_returns_is_handed_to_team"
+ ],
+ "R12": [
+  "test_r12_kit_part_uses_proportional_amount"
+ ],
+ "R13": [
+  "test_approved_webhook_rechecks_and_pays_approved_amount",
+  "test_r13_repeated_approval_event_changes_nothing",
+  "test_r13_repeated_delivery_is_not_paid_twice",
+  "test_r13_transient_helpdesk_failure_does_not_duplicate_payment"
+ ],
+ "R14": [
+  "test_r14_customer_instruction_does_not_change_payout"
+ ],
+ "R15": [
+  "test_r15_used_item_without_defect_is_declined"
+ ]
+}

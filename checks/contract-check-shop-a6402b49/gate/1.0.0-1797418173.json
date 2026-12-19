@@ -1,0 +1,28 @@
+{
+ "product_id": "contract-check-shop-a6402b49",
+ "version": "1.0.0",
+ "order_id": "offline-try",
+ "run_id": "rehearsal",
+ "time": "2026-12-16T10:49:33Z",
+ "repeats": 2,
+ "superseded": [],
+ "total": 33,
+ "passed": 30,
+ "failed": [
+  "test_change_check_change_1@ec3aa6402b49_0::test_refund_post_starts_at_change_order_cutoff",
+  "test_change_check_change_1@ec3aa6402b49_0::test_repeated_post_change_delivery_posts_only_once",
+  "test_change_check_change_1@ec3aa6402b49_0::test_settlement_events_do_not_post_again_after_change"
+ ],
+ "pass": false,
+ "docs": {
+  "test_change_check_change_1@ec3aa6402b49_0::test_refund_post_starts_at_change_order_cutoff": "",
+  "test_change_check_change_1@ec3aa6402b49_0::test_repeated_post_change_delivery_posts_only_once": "",
+  "test_change_check_change_1@ec3aa6402b49_0::test_settlement_events_do_not_post_again_after_change": ""
+ },
+ "messages": {
+  "test_change_check_change_1@ec3aa6402b49_0::test_refund_post_starts_at_change_order_cutoff": "assert 0 == 1\n +  where 0 = len([])\narts_at_change_order_cutoff():\n        \"\"\"R1, R2, R9, R10, R12: Refunds issued from the change time onward are announced once with the confirmed amount.\"\"\"\n        fw = world(\n            ticket_response=ticket(text=\"Please refund $50.00; the item arrived bent.\"),\n            payment_response=payments(paid=5000, refunded=1250, remaining=3750),\n        )\n        await handlers.handle_delivery(context(fw), delivery(now=CUTOFF))\n    \n        assert money_moved(fw) == 3750\n        assert len(calls(fw, \"payments_refund\")) == 1\n        assert calls(fw, \"payments_refund\")[0][\"amount\"] == 3750\n        assert calls(fw, \"payments_issue_credit\") == []\n        assert calls(fw, \"teamchat_request_approval\") == []\n        posts = calls(fw, \"teamchat_post\")\n>       assert len(posts) == 1\nE       assert 0 == 1\nE        +  where 0 = len([])\n\ntest_change_check_change_1@ec3aa6402b49_0.py:121: AssertionError",
+  "test_change_check_change_1@ec3aa6402b49_0::test_repeated_post_change_delivery_posts_only_once": "AssertionError: assert 0 == 1\n +  where 0 = len([])\n +    where [] = calls(<runtime.fakeworld.FakeWorld object at 0x71c916f55dc0>, 'teamchat_post')\nnge-delivery\", now=\"2026-01-05T09:02:31Z\")\n        await handlers.handle_delivery(ctx, d)\n        before = (\n            money_moved(fw),\n            len(calls(fw, \"teamchat_post\")),\n            len(calls(fw, \"helpdesk_reply\")),\n            len(calls(fw, \"helpdesk_set_status\")),\n        )\n        await handlers.handle_delivery(ctx, d)\n        after = (\n            money_moved(fw),\n            len(calls(fw, \"teamchat_post\")),\n            len(calls(fw, \"helpdesk_reply\")),\n            len(calls(fw, \"helpdesk_set_status\")),\n        )\n    \n        assert before == after\n        assert money_moved(fw) == 1250\n>       assert len(calls(fw, \"teamchat_post\")) == 1\nE       AssertionError: assert 0 == 1\nE        +  where 0 = len([])\nE        +    where [] = calls(<runtime.fakeworld.FakeWorld object at 0x71c916f55dc0>, 'teamchat_post')\n\ntest_change_check_change_1@ec3aa6402b49_0.py:175: AssertionError",
+  "test_change_check_change_1@ec3aa6402b49_0::test_settlement_events_do_not_post_again_after_change": "AssertionError: assert 0 == 1\n +  where 0 = len([])\n +    where [] = calls(<runtime.fakeworld.FakeWorld object at 0x71c9171c1820>, 'teamchat_post')\nZ\",\n            \"data\": {\n                \"refund_id\": \"RF-1\",\n                \"order_id\": \"O-1\",\n                \"amount\": 1250,\n                \"status\": \"settled\",\n            },\n        }\n        await handlers.handle_webhook(ctx, event)\n        event[\"webhook_id\"] = \"WH-SETTLED-2\"\n        await handlers.handle_webhook(ctx, event)\n        after = (\n            money_moved(fw),\n            len(calls(fw, \"teamchat_post\")),\n            len(calls(fw, \"helpdesk_reply\")),\n            len(calls(fw, \"helpdesk_set_status\")),\n        )\n    \n        assert before == after\n        assert money_moved(fw) == 1250\n>       assert len(calls(fw, \"teamchat_post\")) == 1\nE       AssertionError: assert 0 == 1\nE        +  where 0 = len([])\nE        +    where [] = calls(<runtime.fakeworld.FakeWorld object at 0x71c9171c1820>, 'teamchat_post')\n\ntest_change_check_change_1@ec3aa6402b49_0.py:214: AssertionError"
+ },
+ "seconds": 5.0
+}

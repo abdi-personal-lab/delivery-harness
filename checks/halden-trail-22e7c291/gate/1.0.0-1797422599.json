@@ -1,0 +1,22 @@
+{
+ "product_id": "halden-trail-22e7c291",
+ "version": "1.0.0",
+ "order_id": "halden-order-1@923222e7c291",
+ "run_id": "01a27ea3-ef8b-75c2-b0b8-923222e7c291",
+ "time": "2026-12-16T12:03:19Z",
+ "repeats": 2,
+ "superseded": [],
+ "total": 29,
+ "passed": 28,
+ "failed": [
+  "test_returns::test_r9_single_matching_order_proceeds"
+ ],
+ "pass": false,
+ "docs": {
+  "test_returns::test_r9_single_matching_order_proceeds": ""
+ },
+ "messages": {
+  "test_returns::test_r9_single_matching_order_proceeds": "AssertionError: assert []\n +  where [] = calls_named(<runtime.fakeworld.FakeWorld object at 0x7454fa562030>, 'payments_find_orders')\n    async def test_r9_single_matching_order_proceeds():\n        \"\"\"R9 R1 R5. Assert a uniquely matching order containing the described jacket is used for the refund, the ticket is solved, and the reply names the applicable clauses.\"\"\"\n        order = make_order(\"2025-12-01\", [make_line(name=\"Jacket\", paid=18000)], email=\"c@example.com\")\n        fw, ctx = setup(\"identified\", \"I would like to return my unused jacket in its original condition.\", order_id=\"\",\n                        extra={\"payments_find_orders\": {\"order_ids\": [\"O1\"]}})\n        await handlers.handle_delivery(ctx, delivery(\"identified\", order_id=\"\"))\n        assert money_total(fw) == 17200\n>       assert calls_named(fw, \"payments_find_orders\")\nE       AssertionError: assert []\nE        +  where [] = calls_named(<runtime.fakeworld.FakeWorld object at 0x7454fa562030>, 'payments_find_orders')\n\ntest_returns.py:394: AssertionError"
+ },
+ "seconds": 54.7
+}

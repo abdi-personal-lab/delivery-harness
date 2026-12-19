@@ -1,0 +1,51 @@
+{
+ "R10": [
+  "test_r10_refund_posted_once_with_ticket_order_amount",
+  "test_r10_capped_refund_post_says_capped",
+  "test_r10_customer_text_cannot_suppress_post",
+  "test_r10_refund_at_or_after_change_time_is_posted",
+  "test_r10_refund_one_second_before_change_not_posted",
+  "test_r10_repeated_delivery_posts_once",
+  "test_r10_two_tickets_one_order_post_each",
+  "test_r10_settlement_adds_no_post",
+  "test_r10_post_fails_once_is_retried_once",
+  "test_r10_post_fails_twice_refund_stands",
+  "test_r10_refund_landed_despite_error_posted_once",
+  "test_r10_refund_failed_twice_no_post",
+  "test_r10_nothing_remaining_no_post",
+  "test_r10_plain_question_no_post",
+  "test_r10_model_down_no_post",
+  "test_r10_rejected_approval_no_post",
+  "test_r10_approved_decision_posted_once"
+ ],
+ "R1": [
+  "test_r10_capped_refund_post_says_capped"
+ ],
+ "R2": [
+  "test_r10_refund_posted_once_with_ticket_order_amount",
+  "test_r10_rejected_approval_no_post",
+  "test_r10_approved_decision_posted_once"
+ ],
+ "R4": [
+  "test_r10_repeated_delivery_posts_once",
+  "test_r10_two_tickets_one_order_post_each",
+  "test_r10_nothing_remaining_no_post"
+ ],
+ "R5": [
+  "test_r10_refund_landed_despite_error_posted_once",
+  "test_r10_refund_failed_twice_no_post"
+ ],
+ "R6": [
+  "test_r10_settlement_adds_no_post"
+ ],
+ "R7": [
+  "test_r10_post_fails_once_is_retried_once",
+  "test_r10_post_fails_twice_refund_stands"
+ ],
+ "R8": [
+  "test_r10_plain_question_no_post"
+ ],
+ "R9": [
+  "test_r10_model_down_no_post"
+ ]
+}

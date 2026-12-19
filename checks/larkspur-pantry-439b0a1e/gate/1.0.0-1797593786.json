@@ -1,0 +1,37 @@
+{
+ "product_id": "larkspur-pantry-439b0a1e",
+ "version": "1.0.0",
+ "order_id": "larkspur-order-1@cdd0439b0a1e",
+ "run_id": "01a288df-b5a0-75a9-a75c-cdd0439b0a1e",
+ "time": "2026-12-18T11:36:26Z",
+ "repeats": 2,
+ "superseded": [],
+ "total": 36,
+ "passed": 31,
+ "failed": [
+  "test_larkspur::test_missing_item_refunded_to_card_at_meal_price",
+  "test_larkspur::test_office_large_refund_asks_only_tomas",
+  "test_larkspur::test_refund_exactly_at_limit_waits_for_approval_and_pays_once",
+  "test_larkspur::test_refund_one_cent_under_limit_needs_no_approval",
+  "test_larkspur::test_refund_settled_event_acted_on_once",
+  "test_larkspur::test_rejected_large_refund_moves_no_money"
+ ],
+ "pass": false,
+ "docs": {
+  "test_larkspur::test_missing_item_refunded_to_card_at_meal_price": "",
+  "test_larkspur::test_office_large_refund_asks_only_tomas": "",
+  "test_larkspur::test_refund_exactly_at_limit_waits_for_approval_and_pays_once": "",
+  "test_larkspur::test_refund_one_cent_under_limit_needs_no_approval": "",
+  "test_larkspur::test_refund_settled_event_acted_on_once": "",
+  "test_larkspur::test_rejected_large_refund_moves_no_money": ""
+ },
+ "messages": {
+  "test_larkspur::test_refund_one_cent_under_limit_needs_no_approval": "assert 0 == 29999\n +  where 0 = _refunded(<runtime.fakeworld.FakeWorld object at 0x714f708a2ab0>)\n@pytest.mark.money\n    async def test_refund_one_cent_under_limit_needs_no_approval():\n        '''R9: a refund one cent under the limit asks no approval and refunds the meal price to the card (total refunded equals the meal price).'''\n        now = '2026-01-08T10:00:00+00:00'\n        fw = make_world('platter missing from the order', items=PLATTER_UNDER, now=now)\n        await handlers.handle_delivery(make_ctx(fw), delivery(now))\n        assert _calls(fw, 'teamchat_request_approval') == []\n>       assert _refunded(fw) == 29999\nE       assert 0 == 29999\nE        +  where 0 = _refunded(<runtime.fakeworld.FakeWorld object at 0x714f708a2ab0>)\n\ntest_larkspur.py:495: AssertionError",
+  "test_larkspur::test_office_large_refund_asks_only_tomas": "AssertionError: assert [] == ['office-orders']\n  \n  Right contains one more item: 'office-orders'\n  Use -v to get more diff\n@pytest.mark.money\n    async def test_office_large_refund_asks_only_tomas():\n        '''R10 R9: an office- customer's refund above the limit asks exactly one approval, in office-orders and not accounts, and moves no money.'''\n        now = '2026-01-08T10:00:00+00:00'\n        fw = make_world('the catering platter didn\u2019t come', customer='office-acme-ltd', items=PLATTER_350, now=now)\n        await handlers.handle_delivery(make_ctx(fw), delivery(now))\n>       assert _channels(fw, 'teamchat_request_approval') == ['office-orders']\nE       AssertionError: assert [] == ['office-orders']\nE         \nE         Right contains one more item: 'office-orders'\nE         Use -v to get more diff\n\ntest_larkspur.py:540: AssertionError",
+  "test_larkspur::test_rejected_large_refund_moves_no_money": "IndexError: list index out of range\norld('Never got the party platter', items=PLATTER_300, now=now, approval=approval)\n        ctx = make_ctx(fw)\n        await handlers.handle_delivery(ctx, delivery(now))\n        before = len(_replies(fw))\n>       await handlers.handle_webhook(ctx, approval_event(fw, approval, 'rejected', 'wh-r1'))\n                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\ntest_larkspur.py:507: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nfw = <runtime.fakeworld.FakeWorld object at 0x743d9860a9c0>\napproval = {'status': 'pending'}, decision = 'rejected', wid = 'wh-r1'\nby = 'Aoife'\n\n    def approval_event(fw, approval, decision, wid, by='Aoife'):\n>       req = _calls(fw, 'teamchat_request_approval')[-1]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       IndexError: list index out of range\n\ntest_larkspur.py:246: IndexError",
+  "test_larkspur::test_refund_exactly_at_limit_waits_for_approval_and_pays_once": "assert 0 == 1\n +  where 0 = len([])\n@pytest.mark.money\n    async def test_refund_exactly_at_limit_waits_for_approval_and_pays_once():\n        '''R9: a refund of exactly the limit asks one approval in accounts for that amount and moves no money before approval; after two approved decisions for the same approval id the total refunded equals the meal price once and no credit is issued.'''\n        now = '2026-01-08T10:00:00+00:00'\n        approval = {'status': 'pending'}\n        fw = make_world('The party platter never turned up.', items=PLATTER_300, now=now, approval=approval)\n        ctx = make_ctx(fw)\n        await handlers.handle_delivery(ctx, delivery(now))\n        reqs = _calls(fw, 'teamchat_request_approval')\n>       assert len(reqs) == 1\nE       assert 0 == 1\nE        +  where 0 = len([])\n\ntest_larkspur.py:478: AssertionError",
+  "test_larkspur::test_refund_settled_event_acted_on_once": "AssertionError: assert 1 == (1 + 1)\n +  where 1 = len(['Thanks for your message. A member of our team is looking at this personally and will be in touch.\\n\\nThe Larkspur Pantry team'])\n +    where ['Thanks for your message. A member of our team is looking at this personally and will be in touch.\\n\\nThe Larkspur Pantry team'] = _replies(<runtime.fakeworld.FakeWorld object at 0x7fecff96eba0>)\nt handlers.handle_delivery(ctx, delivery(now))\n        before = len(_replies(fw))\n        ev = {'webhook_id': 'wh-rs-1', 'type': 'refund.settled', 'timestamp': '2026-01-09T10:00:00+00:00',\n              'data': {'refund_id': 'RF-1', 'order_id': 'O-100', 'amount': 1250, 'status': 'settled'}}\n        await handlers.handle_webhook(ctx, dict(ev))\n        await handlers.handle_webhook(ctx, dict(ev))\n>       assert len(_replies(fw)) == before + 1\nE       AssertionError: assert 1 == (1 + 1)\nE        +  where 1 = len(['Thanks for your message. A member of our team is looking at this personally and will be in touch.\\n\\nThe Larkspur Pantry team'])\nE        +    where ['Thanks for your message. A member of our team is looking at this personally and will be in touch.\\n\\nThe Larkspur Pantry team'] = _replies(<runtime.fakeworld.FakeWorld object at 0x7fecff96eba0>)\n\ntest_larkspur.py:651: AssertionError",
+  "test_larkspur::test_missing_item_refunded_to_card_at_meal_price": "assert 0 == 1250\n +  where 0 = _refunded(<runtime.fakeworld.FakeWorld object at 0x70c0c76c40b0>)\n@pytest.mark.money\n    async def test_missing_item_refunded_to_card_at_meal_price():\n        '''R7: a missing meal reported two days after delivery refunds the meal's price to the card on the order (total refunded equals the meal price), issues no credit, asks no approval, and a signed reply names the amount and the card.'''\n        now = '2026-01-08T10:00:00+00:00'\n        fw = make_world('No curry in my box this week??', now=now)\n        await handlers.handle_delivery(make_ctx(fw), delivery(now))\n>       assert _refunded(fw) == 1250\nE       assert 0 == 1250\nE        +  where 0 = _refunded(<runtime.fakeworld.FakeWorld object at 0x70c0c76c40b0>)\n\ntest_larkspur.py:400: AssertionError"
+ },
+ "seconds": 22.3
+}

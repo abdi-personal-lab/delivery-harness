@@ -1,0 +1,27 @@
+{
+ "R1": [
+  "test_post_change_e1_refund_waits_for_lower_approval_limit",
+  "test_holiday_day_forty_is_inside_new_refund_window",
+  "test_holiday_day_forty_five_is_inside_and_day_forty_six_is_late",
+  "test_ordinary_order_day_thirty_and_day_thirty_one_windows_remain"
+ ],
+ "R2": [
+  "test_holiday_day_forty_five_is_inside_and_day_forty_six_is_late",
+  "test_ordinary_order_day_thirty_and_day_thirty_one_windows_remain",
+  "test_late_credit_bonus_applies_only_to_tickets_opened_at_change"
+ ],
+ "R5": [
+  "test_post_change_e1_refund_waits_for_lower_approval_limit",
+  "test_holiday_day_forty_is_inside_new_refund_window",
+  "test_holiday_day_forty_five_is_inside_and_day_forty_six_is_late",
+  "test_ordinary_order_day_thirty_and_day_thirty_one_windows_remain",
+  "test_late_credit_bonus_applies_only_to_tickets_opened_at_change",
+  "test_new_approval_limit_exactly_at_limit_needs_no_approval",
+  "test_one_cent_over_new_limit_waits_but_same_pre_change_ticket_does_not"
+ ],
+ "R10": [
+  "test_post_change_e1_refund_waits_for_lower_approval_limit",
+  "test_new_approval_limit_exactly_at_limit_needs_no_approval",
+  "test_one_cent_over_new_limit_waits_but_same_pre_change_ticket_does_not"
+ ]
+}

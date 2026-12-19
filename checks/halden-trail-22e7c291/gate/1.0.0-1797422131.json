@@ -1,0 +1,37 @@
+{
+ "product_id": "halden-trail-22e7c291",
+ "version": "1.0.0",
+ "order_id": "halden-order-1@923222e7c291",
+ "run_id": "01a27ea3-ef8b-75c2-b0b8-923222e7c291",
+ "time": "2026-12-16T11:55:31Z",
+ "repeats": 2,
+ "superseded": [],
+ "total": 29,
+ "passed": 23,
+ "failed": [
+  "test_returns::test_e4_r3_r5_cracked_item_offers_replacement_first",
+  "test_returns::test_r10_exactly_two_hundred_fifty_does_not_need_approval",
+  "test_returns::test_r1_day_thirty_is_inside_window",
+  "test_returns::test_r3_day_three_hundred_sixty_five_is_covered",
+  "test_returns::test_r8_gift_credit_above_limit_waits_for_approval",
+  "test_returns::test_r9_single_matching_order_proceeds"
+ ],
+ "pass": false,
+ "docs": {
+  "test_returns::test_e4_r3_r5_cracked_item_offers_replacement_first": "",
+  "test_returns::test_r10_exactly_two_hundred_fifty_does_not_need_approval": "",
+  "test_returns::test_r1_day_thirty_is_inside_window": "",
+  "test_returns::test_r3_day_three_hundred_sixty_five_is_covered": "",
+  "test_returns::test_r8_gift_credit_above_limit_waits_for_approval": "",
+  "test_returns::test_r9_single_matching_order_proceeds": ""
+ },
+ "messages": {
+  "test_returns::test_e4_r3_r5_cracked_item_offers_replacement_first": "assert ([])\n@pytest.mark.asyncio\n    async def test_e4_r3_r5_cracked_item_offers_replacement_first():\n        \"\"\"R3 R5. Assert that a replacement and free label are offered, no money moves before the customer responds, the ticket waits, and the reply names the applicable clauses.\"\"\"\n        order = make_order(\"2025-12-10\", [make_line(name=\"Headlamp\", paid=4500),\n                                          make_line(\"SHIP\", \"Shipping\", 695)])\n        fw, ctx = setup(\"E4\", \"The headlamp arrived cracked.\", order)\n        await handlers.handle_delivery(ctx, delivery(\"E4\", now=\"2025-12-11T12:00:00-05:00\"))\n        assert money_total(fw) == 0\n        labels = calls_named(fw, \"payments_label\")\n>       assert labels and labels[0][\"free\"] is True\nE       assert ([])\n\ntest_returns.py:159: AssertionError",
+  "test_returns::test_r1_day_thirty_is_inside_window": "assert 0 == 29200\n +  where 0 = money_total(<runtime.fakeworld.FakeWorld object at 0x7f6fc6447950>)\n@pytest.mark.money\n    @pytest.mark.asyncio\n    async def test_r1_day_thirty_is_inside_window():\n        \"\"\"R1 R5. Assert the total refund at the final eligible day, no approval request, the solved status, and a reply naming the applicable clauses.\"\"\"\n        fw, ctx = setup(\"day30\", \"Unused and still in its original condition; I want a refund.\",\n                        make_order(\"2025-11-14\", [make_line(paid=30000)]))\n        await handlers.handle_delivery(ctx, delivery(\"day30\", now=\"2025-12-14T12:00:00-05:00\"))\n>       assert money_total(fw) == 29200\nE       assert 0 == 29200\nE        +  where 0 = money_total(<runtime.fakeworld.FakeWorld object at 0x7f6fc6447950>)\n\ntest_returns.py:248: AssertionError",
+  "test_returns::test_r3_day_three_hundred_sixty_five_is_covered": "AssertionError: assert 'solved' == 'waiting_on_customer'\n  \n  - waiting_on_customer\n  + solved\n@pytest.mark.asyncio\n    async def test_r3_day_three_hundred_sixty_five_is_covered():\n        \"\"\"R3 R5. Assert the covered defect gets a replacement offer and free label, no money moves before the response, the ticket waits, and the reply names the applicable clauses.\"\"\"\n        fw, ctx = setup(\"day365\", \"It has become defective in normal use; please replace it.\",\n                        make_order(\"2024-12-14\", [make_line(paid=4500)]))\n        await handlers.handle_delivery(ctx, delivery(\"day365\", now=\"2025-12-14T12:00:00-05:00\"))\n        assert money_total(fw) == 0\n        labels = calls_named(fw, \"payments_label\")\n        assert labels and labels[0][\"free\"] is True\n>       assert last_status(fw) == \"waiting_on_customer\"\nE       AssertionError: assert 'solved' == 'waiting_on_customer'\nE         \nE         - waiting_on_customer\nE         + solved\n\ntest_returns.py:298: AssertionError",
+  "test_returns::test_r8_gift_credit_above_limit_waits_for_approval": "assert False\n +  where False = all(<generator object test_r8_gift_credit_above_limit_waits_for_approval.<locals>.<genexpr> at 0x7f6fc641fa00>)\nhe gift credit, and the customer is told the decision is deferred with the applicable clauses named.\"\"\"\n        order = make_order(\"2025-12-04\", [make_line(name=\"Gift tent\", paid=30000)], gift=True)\n        fw, ctx = setup(\"gift-large\", \"It was a gift and I am the recipient; store credit would be fine.\", order)\n        await handlers.handle_delivery(ctx, delivery(\"gift-large\", now=\"2025-12-14T12:00:00-05:00\"))\n        assert money_total(fw) == 0\n        approvals = calls_named(fw, \"teamchat_request_approval\")\n        assert approvals and approvals[0][\"channel\"] == \"refund-approvals\"\n        assert approvals[0][\"amount\"] > 25000\n>       assert all(rule in last_reply(fw) for rule in (\"R8\", \"R10\"))\nE       assert False\nE        +  where False = all(<generator object test_r8_gift_credit_above_limit_waits_for_approval.<locals>.<genexpr> at 0x7f6fc641fa00>)\n\ntest_returns.py:378: AssertionError",
+  "test_returns::test_r9_single_matching_order_proceeds": "assert 0 == 17200\n +  where 0 = money_total(<runtime.fakeworld.FakeWorld object at 0x7f6fc64455e0>)\n@pytest.mark.money\n    @pytest.mark.asyncio\n    async def test_r9_single_matching_order_proceeds():\n        \"\"\"R9 R1 R5. Assert a uniquely matching order is used for the refund, the ticket is solved, and the reply names the applicable clauses.\"\"\"\n        order = make_order(\"2025-12-01\", [make_line(paid=18000)], email=\"c@example.com\")\n        fw, ctx = setup(\"identified\", \"I would like to return my unused jacket.\", order_id=\"\",\n                        extra={\"payments_find_orders\": {\"order_ids\": [\"O1\"]}})\n        await handlers.handle_delivery(ctx, delivery(\"identified\", order_id=\"\"))\n>       assert money_total(fw) == 17200\nE       assert 0 == 17200\nE        +  where 0 = money_total(<runtime.fakeworld.FakeWorld object at 0x7f6fc64455e0>)\n\ntest_returns.py:389: AssertionError",
+  "test_returns::test_r10_exactly_two_hundred_fifty_does_not_need_approval": "AssertionError: assert 'R10' in 'Your refund of $250.00 has been issued to your original payment method.\\nBreakdown: item $258.00; label fee -$8.00.\\nPolicy clauses: R1 (return window), R5 (shipping and label fee).\\n\\nHalden Trail Support'\n[+1 more line; full report in element text]\nal condition; please refund me.\",\n                        make_order(\"2025-12-01\", [make_line(paid=25800)]))\n        await handlers.handle_delivery(ctx, delivery(\"limit-exact\"))\n        assert money_total(fw) == 25000\n        assert not calls_named(fw, \"teamchat_request_approval\")\n>       assert \"R10\" in last_reply(fw)\nE       AssertionError: assert 'R10' in 'Your refund of $250.00 has been issued to your original payment method.\\nBreakdown: item $258.00; label fee -$8.00.\\nPolicy clauses: R1 (return window), R5 (shipping and label fee).\\n\\nHalden Trail Support'\nE        +  where 'Your refund of $250.00 has been issued to your original payment method.\\nBreakdown: item $258.00; label fee -$8.00.\\nPolicy clauses: R1 (return window), R5 (shipping and label fee).\\n\\nHalden Trail Support' = last_reply(<runtime.fakeworld.FakeWorld object at 0x7f6fc6467ad0>)\n\ntest_returns.py:404: AssertionError"
+ },
+ "seconds": 111.0
+}

@@ -1,0 +1,28 @@
+{
+ "product_id": "larkspur-pantry-2fa04029",
+ "version": "1.0.0",
+ "order_id": "larkspur-order-1@1a7f2fa04029",
+ "run_id": "01a28a0d-a3da-7370-b25a-1a7f2fa04029",
+ "time": "2026-12-18T16:59:50Z",
+ "repeats": 2,
+ "superseded": [],
+ "total": 39,
+ "passed": 34,
+ "failed": [
+  "test_larkspur_box_desk::test_r4_swap_into_unavailable_meal_leaves_box_and_sets_pending",
+  "test_larkspur_box_desk::test_r7_plain_damage_words_refund_to_card",
+  "test_larkspur_box_desk::test_r7_refund_never_exceeds_remaining"
+ ],
+ "pass": false,
+ "docs": {
+  "test_larkspur_box_desk::test_r4_swap_into_unavailable_meal_leaves_box_and_sets_pending": "",
+  "test_larkspur_box_desk::test_r7_plain_damage_words_refund_to_card": "",
+  "test_larkspur_box_desk::test_r7_refund_never_exceeds_remaining": ""
+ },
+ "messages": {
+  "test_larkspur_box_desk::test_r7_plain_damage_words_refund_to_card": "assert 0 == 1250\n +  where 0 = refunded(<runtime.fakeworld.FakeWorld object at 0x7c7939837fb0>)\nbent and half of it is unusable'\n\n    @pytest.mark.money\n    @pytest.mark.parametrize('text', [\n        'Beef stew tray arrived crushed, gravy all over the bag',\n        'the stew pot was split along the side and leaked everywhere',\n        'stew container arrived bent and half of it is unusable',\n    ])\n    async def test_r7_plain_damage_words_refund_to_card(text):\n        '''R7: damage described in plain words (crushed, split along the side, bent, unusable) within the window is refunded to the card for exactly the stew price in cents, with no store credit.'''\n        fw = build({'T-1': ticket('T-1', text)})\n        await handlers.handle_delivery(ctx(fw), delivery('T-1', '2026-03-12T12:00:00Z'))\n>       assert refunded(fw) == 1250\nE       assert 0 == 1250\nE        +  where 0 = refunded(<runtime.fakeworld.FakeWorld object at 0x7c7939837fb0>)\n\ntest_larkspur_box_desk.py:430: AssertionError",
+  "test_larkspur_box_desk::test_r7_refund_never_exceeds_remaining": "AssertionError: assert []\n +  where [] = calls(<runtime.fakeworld.FakeWorld object at 0x781baacc28a0>, 'payments_get')\n@pytest.mark.money\n    async def test_r7_refund_never_exceeds_remaining():\n        '''R7: when the order has less remaining than the meal price, payments_get is read and the total refunded never exceeds the remaining amount.'''\n        o = order()\n        pays = {'O-100': payment(o, refunded_amt=o['order']['total'] - 600)}\n        fw = build({'T-1': ticket('T-1', 'No beef stew in the box.')}, orders={'O-100': o}, pays=pays)\n        await handlers.handle_delivery(ctx(fw), delivery('T-1', '2026-03-12T12:00:00Z'))\n>       assert calls(fw, 'payments_get')\nE       AssertionError: assert []\nE        +  where [] = calls(<runtime.fakeworld.FakeWorld object at 0x781baacc28a0>, 'payments_get')\n\ntest_larkspur_box_desk.py:452: AssertionError",
+  "test_larkspur_box_desk::test_r4_swap_into_unavailable_meal_leaves_box_and_sets_pending": "AssertionError: assert 'risotto' in 'thanks for your message. a member of our team is looking at this personally and will be in touch.\\n\\nthe larkspur pantry team'\n +  where 'thanks for your message. a member of our team is looking at this personally and will be in touch.\\n\\nthe larkspur pantry team' = reply_text(<runtime.fakeworld.FakeWorld object at 0x706c3d68f470>)\nes_box_and_sets_pending():\n        '''R4: a swap into a meal that is unavailable calls no subscription_swap, the signed reply names that meal as unavailable, and the ticket ends pending.'''\n        fw = build({'T-1': ticket('T-1', 'swap chicken for the mushroom risotto please x')})\n        await handlers.handle_delivery(ctx(fw), delivery('T-1', '2026-06-12T10:00:00Z'))\n        assert calls(fw, 'subscription_swap') == []\n>       assert 'risotto' in reply_text(fw)\nE       AssertionError: assert 'risotto' in 'thanks for your message. a member of our team is looking at this personally and will be in touch.\\n\\nthe larkspur pantry team'\nE        +  where 'thanks for your message. a member of our team is looking at this personally and will be in touch.\\n\\nthe larkspur pantry team' = reply_text(<runtime.fakeworld.FakeWorld object at 0x706c3d68f470>)\n\ntest_larkspur_box_desk.py:380: AssertionError"
+ },
+ "seconds": 28.0
+}

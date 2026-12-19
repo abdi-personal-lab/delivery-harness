@@ -1,0 +1,18 @@
+{
+ "product_id": "halden-trail-halden-o",
+ "version": "1.0.0",
+ "order_id": "halden-order-1",
+ "run_id": "01a279ef-1be7-714a-ad9d-a138e88c0674",
+ "time": "2026-12-15T14:35:17Z",
+ "repeats": 2,
+ "total": 26,
+ "passed": 25,
+ "failed": [
+  "test_returns::test_r10_above_limit_waits_and_duplicate_approval_pays_once"
+ ],
+ "pass": false,
+ "docs": {
+  "test_returns::test_r10_above_limit_waits_and_duplicate_approval_pays_once": ""
+ },
+ "seconds": 74.4
+}
