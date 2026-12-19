@@ -16,7 +16,7 @@ Every figure in this file is a sum or count of rows in `ledger/*.jsonl` or the h
 | Contract check 2 (01a2842c) | factory-contract-check | 88 | 0.00 | 2.95 | 3 |
 | Contract check 3 (01a288bd) | factory-contract-check | 88 | 0.00 | 4.17 | 3 |
 | Larkspur attempt 1 (01a288df) | larkspur-pantry | 68 | 0.00 | 5.53 | 310 |
-| Larkspur attempt 2 (01a28a0d) | larkspur-pantry | see results/simhours-runs.md | 0.00 | 3.90 | 311 |
+| Larkspur attempt 2 (01a28a0d) | larkspur-pantry | 87 | 0.00 | 3.90 | 311 |
 | **All runs** | | | **8.25** | **24.80** | 818 |
 
 Model and harness time over all runs: 347.8 minutes. The billed and API totals are sums of all rows, so they can differ by a cent from the sum of the rounded run totals.
